@@ -1,0 +1,69 @@
+supply-chain-risk-pipeline
+Copyright 2026 chichao_12
+
+This product includes software developed as part of the
+supply-chain-risk-pipeline project (https://github.com/chichao12/supplychain_risk_pipeline).
+
+======================================================================
+Third-party tools invoked at runtime (not redistributed in this repo)
+======================================================================
+
+This pipeline orchestrates the following open-source security tools.
+Each tool is pulled from its official container registry at runtime and
+executed in an isolated container; no tool source code is bundled in this
+repository. All trademarks belong to their respective owners.
+
+  * cdxgen -- CycloneDX SBOM generator (npm / maven static analysis)
+    Copyright the cdxgen authors. Licensed under the Apache License 2.0.
+    https://github.com/CycloneDX/cdxgen
+
+  * OSS Review Toolkit (ORT) -- Python (Poetry) dependency analysis and
+    OSV-based vulnerability advisor
+    Copyright (C) 2017-2026 The ORT Project Copyright Holders.
+    Licensed under the Apache License 2.0.
+    https://github.com/oss-review-toolkit/ort
+    ORT is a Linux Foundation project and is not affiliated with, nor
+    endorsed by, this project.
+
+  * OWASP dep-scan -- vulnerability and license compliance scanning
+    Copyright (c) 2023 OWASP Foundation (project donated by AppThreat Ltd).
+    Licensed under the MIT License.
+    https://github.com/owasp-dep-scan/dep-scan
+    This project is not affiliated with, nor endorsed by, the OWASP Foundation.
+
+  * AppThreat vulnerability-db (VDB) -- vulnerability database used by dep-scan
+    Copyright AppThreat Ltd. Licensed under the MIT License.
+    https://github.com/AppThreat/vulnerability-db
+
+  * gitleaks -- secret scanning
+    Copyright (c) 2019 Zachary Rice. Licensed under the MIT License.
+    https://github.com/gitleaks/gitleaks
+    Note: only the MIT-licensed gitleaks CLI binary (official container image)
+    is invoked; the separately-licensed gitleaks GitHub Action is NOT used.
+
+  * cloc -- source code statistics
+    Copyright (C) 2006-2026 Al Danial. Licensed under the GNU GPL v2 or later.
+    https://github.com/AlDanial/cloc
+    cloc is invoked in an isolated container and its output is consumed
+    through files; its code is not copied, linked, or redistributed here.
+
+======================================================================
+Runtime Python dependencies (installed via requirements.txt)
+======================================================================
+
+  * requests    -- Apache License 2.0        https://github.com/psf/requests
+  * PyYAML      -- MIT License               https://github.com/yaml/pyyaml
+  * packaging   -- Apache-2.0 OR BSD-2-Clause https://github.com/pypa/packaging
+  * tomli       -- MIT License (Python < 3.11 only)
+
+======================================================================
+Vulnerability / license data sources (aggregated by the tools above)
+======================================================================
+
+  * OSV (osv.dev) advisory data -- CC-BY-4.0
+  * GitHub Security Advisories (GHSA) -- CC-BY-4.0
+  * NVD (nvd.nist.gov) -- public domain (US Government)
+  * Maven Central search index metadata -- provided by Sonatype
+
+Generated assessment reports embed advisory metadata originating from
+these sources; attribution above applies to any redistributed reports.

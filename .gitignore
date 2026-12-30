@@ -1,0 +1,23 @@
+# Run outputs & caches (evidence stays on the analysis host)
+runs/
+artifacts/
+cache/
+*.done
+*.marker
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# Local environment / credentials
+.env
+.env.*
+*.local
+
+# OS noise
+Thumbs.db
+.DS_Store

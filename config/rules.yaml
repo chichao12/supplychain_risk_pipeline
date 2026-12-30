@@ -1,0 +1,223 @@
+# ============================================================
+# 评估策略配置（合规判定逻辑，与扫描证据完全分离）
+# 用户可调整：阈值、适用场景、权重、推荐条件
+# 单项规则状态：PASS / FAIL / UNKNOWN(证据不足或工具失败) / N/A(不适用)
+# 说明：工具未发现问题不等于不存在问题——凡所需证据维度无工具覆盖或
+# 工具执行失败，规则一律判 UNKNOWN，绝不自动 PASS。
+# ============================================================
+
+policy:
+  name: demo-default
+  version: "1.0"
+  description: Demo 阶段默认评估策略（可在评估前修改）
+
+  # 许可证冲突判定场景（缺少场景信息时按此默认场景报告条件性风险）
+  license_scenario:
+    use: true              # 使用（内部运行）
+    modify: true           # 修改后内部使用
+    distribute: true       # 分发二进制制品
+    distribute_source: false
+    saas_use: false        # 以网络服务形式提供（SaaS）
+    notice_required: true  # 需履行版权与许可证声明义务
+  # 场景信息不完整时，冲突规则输出条件性风险（UNKNOWN + 人工复核）
+
+  recommendation:
+    thresholds:
+      critical_vulns_max: 0      # 未修复 Critical 漏洞数上限，超过则"暂不推荐"
+      high_vulns_max: 3          # 未修复 High 漏洞数上限，超过则"暂不推荐"
+      confirmed_secrets_max: 0   # 已检出的敏感信息数上限
+      kev_max: 0                 # 在 CISA KEV 目录中的漏洞数上限
+      min_tech_score: 50         # 技术安全分低于此值 → 有条件推荐
+      min_dimension_score: 40    # 任一维度低于此值 → 有条件推荐
+      min_evidence_coverage: 40  # 证据覆盖率低于此值 → 证据不足，无法推荐
+      min_metadata_coverage: 30  # 元数据补全率低于此值 → 证据不足，无法推荐
+
+rules:
+  # ---------------- A. 技术安全 ----------------
+  - id: T-VULN-CRITICAL
+    dimension: technical_security
+    applies_to: all                # software + 每个直接依赖组件
+    weight: 3
+    fail_severity: critical
+    description: 存在未修复的 Critical 级已知漏洞
+    condition: "vuln.critical == 0"
+
+  - id: T-VULN-HIGH
+    dimension: technical_security
+    applies_to: all
+    weight: 2
+    fail_severity: high
+    description: 未修复 High 级已知漏洞数量超过阈值
+    condition: "vuln.high <= policy.recommendation.thresholds.high_vulns_max"
+
+  - id: T-VULN-KEV
+    dimension: technical_security
+    applies_to: all
+    weight: 3
+    fail_severity: critical
+    description: 存在被列入 CISA KEV（已知被利用漏洞）目录的漏洞
+    condition: "vuln.kev == 0"
+    fail_requires_review: false
+
+  - id: T-SECRET-CONFIRMED
+    dimension: technical_security
+    applies_to: all
+    weight: 3
+    fail_severity: high
+    description: 源码中检出敏感信息/硬编码凭据（扫描器判置信度>=high）
+    condition: "secrets.confirmed == 0"
+    fail_requires_review: true     # gitleaks 存在误报可能，FAIL 同时要求人工复核
+
+  - id: T-SAST-HIGH
+    dimension: technical_security
+    applies_to: all
+    weight: 1.5
+    fail_severity: high
+    description: 静态分析检出 High 级以上代码安全缺陷超过阈值
+    condition: "sast.high < 3"
+    fail_requires_review: true
+
+  - id: T-SAST-CRITICAL
+    dimension: technical_security
+    applies_to: all
+    weight: 2.5
+    fail_severity: critical
+    description: 静态分析检出 Critical 级代码安全缺陷
+    condition: "sast.critical == 0"
+    fail_requires_review: true
+
+  - id: T-MISCONFIG
+    dimension: technical_security
+    applies_to: software
+    weight: 1
+    fail_severity: medium
+    description: 危险配置或安全实践检查发现 High 级问题
+    condition: "misconfig.high == 0"
+    fail_requires_review: true
+
+  # ---------------- B. 合法合规 ----------------
+  - id: L-DECL-EXISTS
+    dimension: legal_compliance
+    applies_to: all
+    weight: 1.5
+    fail_severity: high
+    description: 对象必须声明许可证（声明缺失）
+    condition: "license.declared_present == true"
+    unknown_when_missing_evidence: true
+
+  - id: L-DETECT-CONSISTENT
+    dimension: legal_compliance
+    applies_to: all
+    weight: 1.5
+    fail_severity: medium
+    description: 实际检测到的许可证与声明许可证一致（声明完整性）
+    condition: "license.consistent == true"
+    fail_requires_review: true
+
+  - id: L-CONFLICT-SCENARIO
+    dimension: legal_compliance
+    applies_to: software
+    weight: 3
+    fail_severity: high
+    description: 在配置的使用/修改/分发场景下，组件许可证与软件许可证存在冲突
+    condition: "license.conflicts == 0"
+    fail_requires_review: true
+    # 场景信息不完整 → 条件性风险 UNKNOWN + 复核，而不是 FAIL
+
+  - id: L-COPYRIGHT-PRESENT
+    dimension: legal_compliance
+    applies_to: all
+    weight: 0.5
+    fail_severity: low
+    description: 源码中存在版权声明
+    condition: "copyright.present == true"
+
+  - id: L-NOTICE-READY
+    dimension: legal_compliance
+    applies_to: all
+    weight: 0.5
+    fail_severity: low
+    description: 仓库根目录存在 LICENSE/COPYING 等许可证文件
+    condition: "license.files_present >= 1"
+
+  # ---------------- C. 软件供应链管理 ----------------
+  - id: S-SBOM-COMPLETE
+    dimension: supply_chain
+    applies_to: software
+    weight: 1.5
+    fail_severity: medium
+    description: SBOM 生成成功且覆盖已识别直接依赖
+    condition: "supply.sbom_coverage >= 0.9"
+
+  - id: S-SOURCE-TRACEABLE
+    dimension: supply_chain
+    applies_to: all
+    weight: 1.5
+    fail_severity: medium
+    description: 对象可追溯到确定版本与源码（commit SHA / 制品地址）
+    condition: "supply.source_traceable == true"
+
+  - id: S-DEP-RESOLVED
+    dimension: supply_chain
+    applies_to: software
+    weight: 1.5
+    fail_severity: medium
+    description: 直接依赖全部解析到确定版本（含仅版本范围依赖的处理记录）
+    condition: "supply.unresolved_components == 0"
+
+  - id: S-MAINTENANCE
+    dimension: supply_chain
+    applies_to: all
+    weight: 1
+    fail_severity: medium
+    description: 未归档、未声明废弃、且 24 个月内有提交活动
+    condition: "maintenance.active == true"
+
+  - id: S-SEC-POLICY
+    dimension: supply_chain
+    applies_to: software
+    weight: 0.5
+    fail_severity: low
+    description: 项目提供安全策略（SECURITY.md）与漏洞披露渠道
+    condition: "process.security_policy == true"
+
+  - id: S-DEP-PINNED
+    dimension: supply_chain
+    applies_to: software
+    weight: 0.5
+    fail_severity: low
+    description: 直接依赖版本固定（锁文件/精确版本）比例达到阈值
+    condition: "supply.pinned_ratio >= 0.5"
+
+  - id: S-RELEASE-ACTIVE
+    dimension: supply_chain
+    applies_to: software
+    weight: 0.5
+    fail_severity: low
+    description: 近一年有版本发布记录
+    condition: "maintenance.releases_1y >= 1"
+
+  - id: S-CODE-PROFILE
+    dimension: supply_chain
+    applies_to: software
+    weight: 0.5
+    fail_severity: info
+    description: 完成代码画像（规模/语言构成统计）
+    condition: "code_profile.complete == true"
+
+# 维度评分权重（综合分 = 加权平均；综合分绝不掩盖单条高风险发现，
+# 报告会同时列出全部维度得分、覆盖率与未通过规则明细）
+dimension_weights:
+  technical_security: 0.4
+  legal_compliance: 0.3
+  supply_chain: 0.3
+
+# 许可证兼容性矩阵（简化规则：目标软件许可证 × 组件许可证 × 场景）
+# 值：ok=兼容 | conditional=条件性风险(需人工确认) | conflict=场景下冲突
+license_matrix:
+  # 关键判断：分发场景下，组件为强 Copyleft(GPL 类) 而目标软件为宽松/弱许可 → conflict
+  strong_copyleft: ["GPL-1.0", "GPL-2.0", "GPL-3.0", "AGPL-1.0", "AGPL-3.0", "GPL-2.0-only", "GPL-3.0-only", "GPL-2.0-or-later", "GPL-3.0-or-later"]
+  weak_copyleft: ["LGPL-2.0", "LGPL-2.1", "LGPL-3.0", "MPL-1.1", "MPL-2.0", "EPL-1.0", "EPL-2.0", "CDDL-1.0"]
+  permissive: ["MIT", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "ISC", "0BSD", "Unlicense", "PSF-2.0", "Python-2.0", "Zlib", "MIT-0", "BSD-2-Views"]
+  unclear: ["UNKNOWN", "NOASSERTION", "Other", "Unlicense-unknown"]
+  saas_risk: ["AGPL-1.0", "AGPL-3.0"]   # 仅在 saas_use=true 时升级为 conflict
