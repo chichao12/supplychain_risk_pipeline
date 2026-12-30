@@ -196,6 +196,22 @@ def recommend(features: Features, scores: dict, policy: dict) -> dict:
 
     tech_cov = dims["technical_security"]["coverage"]
     meta_cov = features.get("subject.metadata_coverage")
+    vuln_c = features.get("vuln.critical") or 0
+    vuln_h = features.get("vuln.high") or 0
+    kev = features.get("vuln.kev") or 0
+    secrets = features.get("secrets.confirmed") or 0
+    if vuln_c > th["critical_vulns_max"]:
+        blockers.append(f"Critical 级组件与公告匹配记录 {vuln_c} 个（上限 {th['critical_vulns_max']}）")
+    if kev > th["kev_max"]:
+        blockers.append(f"存在 CISA KEV 已知被利用漏洞 {kev} 个")
+    if secrets > th["confirmed_secrets_max"]:
+        blockers.append(f"检出敏感信息 {secrets} 处（上限 {th['confirmed_secrets_max']}）")
+    if vuln_h > th["high_vulns_max"]:
+        blockers.append(f"High 级组件与公告匹配记录 {vuln_h} 个（上限 {th['high_vulns_max']}）")
+    if blockers:
+        return {"recommendation": "暂不推荐", "reasons": blockers,
+                "trace": ["vuln.*", "secrets.confirmed", "policy.recommendation.thresholds"]}
+
     if tech_cov < th["min_evidence_coverage"]:
         return {"recommendation": "证据不足，无法推荐",
                 "reasons": [f"技术安全维度证据覆盖率 {tech_cov}% 低于阈值 {th['min_evidence_coverage']}%"],
@@ -205,25 +221,18 @@ def recommend(features: Features, scores: dict, policy: dict) -> dict:
                 "reasons": [f"元数据补全率 {meta_cov}% 低于阈值 {th['min_metadata_coverage']}%"],
                 "trace": ["policy.recommendation.thresholds.min_metadata_coverage"]}
 
-    vuln_c = features.get("vuln.critical") or 0
-    vuln_h = features.get("vuln.high") or 0
-    kev = features.get("vuln.kev") or 0
-    secrets = features.get("secrets.confirmed") or 0
-    if vuln_c > th["critical_vulns_max"]:
-        blockers.append(f"未修复 Critical 漏洞 {vuln_c} 个（上限 {th['critical_vulns_max']}）")
-    if kev > th["kev_max"]:
-        blockers.append(f"存在 CISA KEV 已知被利用漏洞 {kev} 个")
-    if secrets > th["confirmed_secrets_max"]:
-        blockers.append(f"检出敏感信息 {secrets} 处（上限 {th['confirmed_secrets_max']}）")
-    if vuln_h > th["high_vulns_max"]:
-        blockers.append(f"未修复 High 漏洞 {vuln_h} 个（上限 {th['high_vulns_max']}）")
-    if blockers:
-        return {"recommendation": "暂不推荐", "reasons": blockers,
-                "trace": ["vuln.*", "secrets.confirmed", "policy.recommendation.thresholds"]}
+    missing = [k for k in ("vuln.critical", "vuln.high", "secrets.confirmed")
+               if features.get(k) is None]
+    if missing or meta_cov is None:
+        return {"recommendation": "证据不足，无法推荐",
+                "reasons": ["缺少关键证据：" + ", ".join(missing + (["subject.metadata_coverage"] if meta_cov is None else []))],
+                "trace": missing + (["subject.metadata_coverage"] if meta_cov is None else [])}
 
     for dim, name in (("technical_security", "技术安全"), ("legal_compliance", "合法合规"),
                       ("supply_chain", "供应链管理")):
         s = dims[dim]["score"]
+        if s is None or dims[dim].get("unknown_rules"):
+            cautions.append(f"{name}维度存在未判定项，需补充证据")
         if s is not None and s < th["min_dimension_score"]:
             cautions.append(f"{name}维度得分 {s} 低于 {th['min_dimension_score']}")
         if dims[dim]["fail_rules"]:
@@ -235,5 +244,5 @@ def recommend(features: Features, scores: dict, policy: dict) -> dict:
         return {"recommendation": "有条件推荐", "reasons": cautions,
                 "trace": ["dimension scores", "license.conflicts", "policy thresholds"]}
     return {"recommendation": "推荐使用",
-            "reasons": ["未发现超出阈值的未修复高危漏洞/凭据泄漏；三维度规则全部 PASS 且覆盖率达标"],
+            "reasons": ["未发现超出阈值的高危公告匹配记录/凭据泄漏；三维度规则全部 PASS 且覆盖率达标"],
             "trace": ["all rules PASS"]}

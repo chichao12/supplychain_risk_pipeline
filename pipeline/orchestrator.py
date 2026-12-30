@@ -37,6 +37,18 @@ def parse_repo_url(url: str) -> tuple[str, str]:
     return m.group(1), m.group(2)
 
 
+def versioned_purl(purl, version):
+    import re
+    from urllib.parse import unquote
+    tail = str(purl).split("?")[0].split("#")[0].rsplit("/", 1)[-1]
+    value = str(version or "").strip()
+    return (bool(value) and value.lower() not in {"unknown", "latest", "unspecified", "none"}
+            and not re.search(r"[~^*<>=|,(){}\[\]\s]", value)
+            and not re.search(r"(^|\.)[xX]($|\.)", value)
+            and str(purl).startswith("pkg:") and "@" in tail
+            and unquote(tail.rsplit("@", 1)[1]) == value)
+
+
 class Orchestrator:
     def __init__(self, state: RunState, github_token: Optional[str] = None,
                  rules_path: Optional[str] = None, skip_scan: bool = False,
@@ -54,10 +66,20 @@ class Orchestrator:
     @classmethod
     def from_cli(cls, args) -> "Orchestrator":
         owner, name = parse_repo_url(args.repo)
-        run_id = args.run_id or f"{name}-{args.version}-{now_iso()[:16].replace(':', '')}"
-        run_dir = Path(args.out) / run_id
+        import re
+        import uuid
+        label = re.sub(r"[^A-Za-z0-9_.-]", "_", f"{name}-{args.version}")[:100]
+        run_id = args.run_id or f"{label}-{uuid.uuid4().hex[:12]}"
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,180}", run_id) or run_id in (".", ".."):
+            raise PipelineError("Invalid run id")
+        run_dir = (Path(args.out) / run_id).absolute()
+        if run_dir.exists():
+            raise PipelineError("Run already exists. Use resume or choose another run id.")
+        run_dir.mkdir(parents=True, exist_ok=False)
         st = RunState(run_dir, inputs={"repo_url": args.repo, "owner": owner,
                                        "repo": name, "version": args.version,
+                                       "skip_scan": args.skip_scan,
+                                       "rules_path": str(Path(args.config).resolve()) if args.config else None,
                                        "skip_image_lock": bool(
                                            getattr(args, "skip_image_lock", False))})
         return cls(st, github_token=args.github_token,
@@ -136,6 +158,9 @@ class Orchestrator:
             st.save()
         st.data["finished_at"] = now_iso()
         st.save()
+        if not self.skip_scan and (st.data.get("unresolved_components") or st.data.get("unmatched_findings")
+                                   or any(t.get("status") != "ok" for t in st.data.get("tool_runs_scan", []))):
+            return 3
         return rc
 
     # ---------- 阶段 1：软件及版本识别 ----------
@@ -452,7 +477,9 @@ class Orchestrator:
                 direct_components.append(s)
             else:
                 transitive_count += 1
-            if s.name.lower() in poetry_lock:
+            if not versioned_purl(s.purl, s.version):
+                s.declared_version_basis = "unresolved"
+            elif s.name.lower() in poetry_lock:
                 s.declared_version_basis = "exact-pin(poetry.lock)"
                 if s.version == "unknown":
                     s.version = poetry_lock[s.name.lower()]
@@ -526,7 +553,9 @@ class Orchestrator:
         # 全量组件 -> 扫描对象映射表（purl -> subject.key）
         raw = self._load_subjects(norm / "components.json") \
             if (norm / "components.json").exists() else {}
-        purl2key = {s.purl: s.key for s in raw.values()}
+        purl2key = {s.purl: s.key for s in raw.values() if versioned_purl(s.purl, s.version)}
+        st.data["unresolved_components"] = sum(not versioned_purl(s.purl, s.version) for s in raw.values())
+        st.data["versioned_components"] = len(purl2key)
         ctx = AdapterContext(run_paths=st.paths, executor=self.executor,
                              subjects={"software": sw},
                              extras={"purl2key": purl2key, "ort_id2key": purl2key})
@@ -567,8 +596,7 @@ class Orchestrator:
         # 6.5 OSV API 直连（B1：全生态第二漏洞来源，替代 ORT advise——
         # 统一查询路径彻底消灭 ORT advise schema 漂移，见 TEST_REPORT 缺陷 #20）。
         # 与 dep-scan（VDB 本地快照）构成双源，s07 按编号/别名并查集合并。
-        all_purls = sorted({s.purl for s in raw.values()
-                            if str(s.purl).startswith("pkg:")})
+        all_purls = sorted(purl2key)
         r = OsvAdapter(all_purls).execute(ctx)
         scan_runs.append(r.run.to_dict())
         findings += r.findings
@@ -577,6 +605,10 @@ class Orchestrator:
                f"命中组件={r.extras.get('components_with_hits')} "
                f"findings={len(r.findings)} err={r.run.error}")
 
+        eligible = set(purl2key.values())
+        kept = [f for f in findings if f.finding_type != "vulnerability" or f.subject_key in eligible]
+        st.data["unmatched_findings"] = len(findings) - len(kept)
+        findings = kept
         st.data["tool_runs_scan"] = scan_runs
         (norm / "findings_raw.json").write_text(
             json.dumps([f.to_dict() for f in findings], ensure_ascii=False, indent=2),
@@ -735,33 +767,19 @@ class Orchestrator:
         runs_scan = self.st.data.get("tool_runs_scan") or []
         # 注意：runner 执行后 ToolRun.tool 会被覆盖为 docker 镜像名
         # （如 docker:ghcr.io/owasp-dep-scan/depscan:latest），用子串匹配
-        dep_ok = any("depscan" in str(t.get("tool") or "").lower()
-                     and t.get("status") == "ok" for t in runs_scan)
+        dep_runs = [t for t in runs_scan if "depscan" in str(t.get("tool")).lower()]
+        dep_ok = (bool(dep_runs) and all(t.get("status") == "ok" for t in dep_runs)
+                  and self.st.data.get("versioned_components", 0) > 0
+                  and not self.st.data.get("unresolved_components")
+                  and not self.st.data.get("unmatched_findings"))
         gitleaks_ok = any("gitleaks" in str(t.get("tool") or "").lower()
                           and t.get("status") == "ok" for t in runs_scan)
-        if dep_ok:
-            for slot in ("vuln.critical", "vuln.high"):
-                total, seen = 0, False
-                for k, ft in out.items():
-                    if k == sw_key:
-                        continue
-                    v = ft.get(slot)
-                    if v is not None:
-                        seen = True
-                        total += v
-                f_sw.set(slot, total if seen else 0)
-            # KEV 例外：仅当存在真实 KEV 命中证据才聚合计数；
-            # VDB 不含 KEV 元数据（如 app-only flavor）→ 不设置 → T-VULN-KEV UNKNOWN
-            kev_total, kev_seen = 0, False
-            for k, ft in out.items():
-                if k == sw_key:
-                    continue
-                v = ft.get("vuln.kev")
-                if v:
-                    kev_seen = True
-                    kev_total += v
-            if kev_seen:
-                f_sw.set("vuln.kev", kev_total)
+        # Count direct and component findings once. Preserve positive evidence
+        # from other sources even if the primary scanner failed.
+        for slot in ("vuln.critical", "vuln.high", "vuln.kev"):
+            total = sum(ft.get(slot) or 0 for ft in out.values())
+            if total or (dep_ok and slot != "vuln.kev"):
+                f_sw.set(slot, total)
         if gitleaks_ok:
             # gitleaks ok 且该软件无泄密发现 → 已扫描未发现 = 0（规则 PASS 依据）
             if not f_sw.get("secrets.confirmed"):
@@ -1046,7 +1064,8 @@ class Orchestrator:
             "版权声明检测（L-COPYRIGHT-PRESENT）无工具覆盖 → UNKNOWN",
             "gitleaks 仅扫描当前源码树，不含 git 历史",
             transitive_note,
-            "漏洞情报为双源合并：dep-scan VDB（本地快照，新鲜度见证据质量段）"
+            f"可按版本查询的组件 {st.data.get('versioned_components', 0)} 个，未解析版本 {st.data.get('unresolved_components', 0)} 个，排除无法绑定组件版本的发现 {st.data.get('unmatched_findings', 0)} 条。",
+            "漏洞来源以各工具实际状态为准：dep-scan VDB（本地快照，新鲜度见证据质量段）"
             "+ OSV API（在线查询，仅发送包名+版本元数据）",
         ] + [f"工具异常: {t['tool']} ({t['status']})" for t in failed_tools]
         uncovered = [f"{rid}: 证据不足（相关工具未产出/失败）" for rid in unknown_rules]
@@ -1068,7 +1087,10 @@ class Orchestrator:
                 "generated_at": now_iso(),
                 "run_id": st.data["run_id"],
             },
-            "dedup": {"raw": len(all_f) + findings_doc.get("dedup_removed", 0),
+            "scan_scope": {"versioned": st.data.get("versioned_components"),
+                           "unresolved": st.data.get("unresolved_components"),
+                           "excluded_findings": st.data.get("unmatched_findings")},
+            "dedup": {"retained": len(all_f), "raw": len(all_f) + findings_doc.get("dedup_removed", 0),
                       "merged": findings_doc.get("dedup_removed", 0)},
         }
         json_path = write_json(payload, st.paths.report / "report.json")

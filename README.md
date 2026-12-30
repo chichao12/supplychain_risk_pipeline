@@ -24,20 +24,25 @@
 | 3 | 源码获取 | `git clone` + commit SHA 校验；源码只读使用，**不执行任何目标安装/构建/测试脚本** |
 | 4 | 依赖识别 | Python: ORT Poetry 分析器（读锁文件）；JS: cdxgen 静态解析锁文件；Maven: cdxgen 静态解析 pom.xml（容器内遮蔽镜像内置 mvn/gradle，确定性不执行构建）+ **maven_resolver 传递闭包**（repo1 POM 递归：parent/properties/depMgmt/BOM import/nearest-wins/exclusions/relocation）；区分直接/传递、运行时/开发/可选、精确版本/版本范围 |
 | 5 | 组件补全 | registry 元数据补全：PyPI / npm（含近一周下载量与 provenance attestations）/ **Maven Central repo1 直查**（POM license + HEAD Last-Modified 发布时间；solrsearch 限流已退役）；覆盖直接 + 传递组件，每个字段记录来源与可信度，缺失标 Unknown 附原因 |
-| 6 | 多维扫描 | dep-scan v7（漏洞/许可证）、**OSV API 直连**（第二漏洞源：querybatch 批量 + 逐 purl 详情，CVSS 双源合并）、gitleaks（敏感信息）、cloc（代码画像）、OpenSSF Scorecard（仓库级供应链健康）；全部容器化 + 资源硬限制 + **镜像 digest 锁定** |
+| 6 | 多维扫描 | dep-scan v7（漏洞/许可证）、**OSV API 直连**（第二漏洞源：querybatch 批量 + 逐 purl 详情，CVSS 双源合并）、gitleaks（敏感信息）、cloc（代码画像）、OpenSSF Scorecard（仓库级供应链健康）；cloc 在宿主机运行，容器工具设资源硬限制 + **镜像 digest 锁定** |
 | 7 | 归一化去重 | 统一证据模型；CVE/GHSA 别名归并；工具未发现 ≠ 不存在问题 |
 | 8 | 合规判定 | 可配置 YAML 规则（`config/rules.yaml`）；判定 PASS/FAIL/UNKNOWN/N/A；**未扫描不判 PASS** |
 | 9 | 量化报告 | 评分与证据覆盖率**分开统计**；HTML/JSON 报告 + 四档推荐 + **证据质量段**（VDB 快照新鲜度 / Scorecard 低分项等元事实——快照过期时"未发现漏洞"仅覆盖快照时点） |
 
 ## 快速开始
 
+建议使用带锁文件的公开仓库。请按下列命令操作，scripts/ 中历史实验脚本可能改动固定路径，不属于安装步骤。
+
 ```bash
-pip install -r requirements.txt
+# Linux + Git、cloc、Docker，建议在独立虚拟环境中运行
+python3 -m pip install -r requirements.txt
+python3 scripts/test_contract.py
+python3 -c 'from pipeline.images import load_lock; import subprocess; [subprocess.run(["docker","pull",i.ref],check=True) for i in load_lock().values()]'
 
 # 完整评估（需要 docker + 已拉取扫描镜像；服务器上执行）
 python3 -m pipeline assess \
   --repo https://github.com/mochajs/mocha --version v10.2.0 \
-  --out ./runs [--github-token <your_github_token>]
+  --out ./runs
 
 # Maven 多模块项目（聚合 POM + 子模块递归解析）
 python3 -m pipeline assess \
@@ -50,17 +55,17 @@ python3 -m pipeline assess --repo ... --version ... --skip-scan --out ./runs
 
 GitHub 凭证（可选，建议配置以避免匿名 60 次/小时的 API 限额）：在仓库根目录创建 `.env`
 （已 gitignore，勿入库）写入 `GITHUB_TOKEN=<你的 PAT>`，`scripts/e2e_*.sh` 会自动加载；
-或改用 `--github-token` 参数。可用 `bash scripts/check_token.sh` 验证 token 是否生效（只打印限额，不打印 token）。
+直接运行 Python CLI 时，请在进程环境中设置 `GITHUB_TOKEN`，CLI 不会自动读取 `.env`。可用 `bash scripts/check_token.sh` 验证 token 是否生效（只打印限额，不打印 token）。
 
-运行产物（`--out` 目录下，按 run-id 组织）：
+运行产物（`--out` 目录下，重复运行请使用新目录，续跑使用 resume。按 run-id 组织）：
 
 ```
 runs/<run-id>/
-├── state/          # 断点续跑状态（每阶段独立，失败可重入）
+├── state.json      # 断点续跑状态（每阶段独立，失败可重入）
 ├── raw/<tool>/     # 各工具原始输出（证据留存）
 ├── cache/          # 元数据与源码缓存
 ├── logs/           # 每阶段独立日志
-└── report.html / report.json
+└── report/         # report.html 和 report.json
 ```
 
 ## 执行安全约束（强制）
@@ -127,7 +132,7 @@ scripts/             # 冒烟与探针脚本（可复现验证）；test_contrac
   repo1 registry 补全 47/47、69 原始发现（dep-scan 34 + OSV 直连 34）、
   48 主体、Scorecard 9.4。
 
-三 run 均 `E2E_EXIT=0`、A4 假绿防线通过、镜像 digest 锁定 verified、
+以下为旧版本实验记录，不代表当前版本的验收结果。三 run 均 `E2E_EXIT=0`、A4 假绿防线通过、镜像 digest 锁定 verified、
 VDB 快照新鲜度 vdb_age_days=0 / vdb_is_current=True；推荐结论均为
 "暂不推荐"（附 reasons/trace）。报告存档 `artifacts\e2e-*/report/`，
 核查输出 `artifacts/verify-e2e-*.txt`。
@@ -151,3 +156,7 @@ VDB 快照新鲜度 vdb_age_days=0 / vdb_is_current=True；推荐结论均为
 
 外部数据源：GitHub API、PyPI、npm registry、Maven Central（search.maven.org）、
 OSV（Open Source Vulnerabilities）。VDB 漏洞库快照由 OWASP dep-scan 项目提供。
+
+## 扫描完整性
+
+Linux 下默认将 app-only 漏洞库持久化到 `~/.cache/scrp/vdb`，可设置 `PIPELINE_VDB_DIR` 指向可写磁盘目录，预留数 GB 空间。首次需要联网下载。请优先选择包含锁文件的版本。无法绑定具体版本的包不计入漏洞命中，也不能据此判定无漏洞。退出码 3 表示阶段异常或扫描不完整，请检查 state.json 和 report/report.json。退出码 0 表示流程完成，风险结论见 recommendation。旧版运行请重新 assess。

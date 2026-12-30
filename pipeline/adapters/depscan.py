@@ -31,8 +31,8 @@ class DepscanAdapter(BaseAdapter):
         self.bom_path = bom_path
         self.checks = checks  # 如 "SCA,license"（v7 --checks）
         # VDB 持久化目录（宿主机）。首次运行需下载数据库，必须挂载复用；
-        # 默认取环境变量 PIPELINE_VDB_DIR，未设置则退回容器内路径（不持久化）。
-        self.vdb_dir = vdb_dir or os.environ.get("PIPELINE_VDB_DIR")
+        # 默认取环境变量 PIPELINE_VDB_DIR，未设置则使用用户缓存。
+        self.vdb_dir = vdb_dir or os.environ.get("PIPELINE_VDB_DIR") or str(Path.home() / ".cache" / "scrp" / "vdb")
         # VDB flavor（v7 --vdb-flavor）。默认 app-only：仅应用生态公告，
         # 落地约 2.1G（full 含 OS 发行版公告约 8.9G，共享数据盘装不下——
         # 见 docs/tool_matrix.md 边界 #6）。可用环境变量 PIPELINE_VDB_FLAVOR 覆盖。
@@ -43,7 +43,9 @@ class DepscanAdapter(BaseAdapter):
         raw_dir = ctx.run_paths.tool_raw_dir("dep-scan", "bom")
         mounts_rw = {str(raw_dir): "/out"}
         if self.vdb_dir:
-            Path(self.vdb_dir).mkdir(parents=True, exist_ok=True)
+            cache = Path(self.vdb_dir).expanduser().resolve()
+            cache.mkdir(parents=True, exist_ok=True)
+            self.vdb_dir = str(cache)
             # 容器 HOME 被覆盖为 /tmp（隔离容器内杂项写入），depscan 按
             # $HOME/.local/share/vdb 解析 VDB 路径——挂载点必须一致，
             # 否则挂到 /home/owasp/... 会被无视，VDB 重新下载进容器 /tmp
@@ -59,6 +61,7 @@ class DepscanAdapter(BaseAdapter):
             ro_mounts={self.bom_path: "/in/bom.json"},
             rw_mounts=mounts_rw,
             env={"HOME": "/tmp"},
+            user=f"{os.getuid()}:{os.getgid()}" if hasattr(os, "getuid") and os.getuid() else None,
             memory="2000m", memory_swap="3000m",
             timeout=3600 if self.vdb_dir else 2400,
         )

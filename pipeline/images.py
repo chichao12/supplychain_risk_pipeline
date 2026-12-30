@@ -63,7 +63,7 @@ def image_ref(key: str, lock: Optional[dict[str, PinnedImage]] = None) -> str:
 
 def local_digest(img: PinnedImage) -> Optional[str]:
     """本地已有镜像的 RepoDigests[0]；不存在返回 None。"""
-    for ref in (img.floating_ref, img.ref):
+    for ref in (img.ref, img.floating_ref):
         try:
             r = subprocess.run(
                 ["docker", "image", "inspect", "--format",

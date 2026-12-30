@@ -69,7 +69,7 @@ def _parse_utc(s: Any) -> Optional[datetime]:
 
 def vdb_freshness(cache_dir: Path, vdb_dir: Optional[str] = None) -> dict[str, MetaValue]:
     """组装 vdb_* 元数据字段（s02 消费）。vdb_dir 缺省取 PIPELINE_VDB_DIR。"""
-    vdb_dir = vdb_dir or os.environ.get("PIPELINE_VDB_DIR")
+    vdb_dir = vdb_dir or os.environ.get("PIPELINE_VDB_DIR") or str(Path.home() / ".cache" / "scrp" / "vdb")
     from .gh import HttpCache
     cache = HttpCache(Path(cache_dir))
 
