@@ -1,0 +1,441 @@
+{
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.7",
+ "serialNumber": "urn:uuid:af1d0d02-5f19-4171-b851-c972bc4d1674",
+ "version": 1,
+ "metadata": {
+  "timestamp": "2026-12-30T07:21:29Z",
+  "tools": {
+   "components": [
+    {
+     "group": "@cdxgen",
+     "name": "cdxgen",
+     "version": "13.12.0",
+     "purl": "pkg:npm/%40cdxgen/cdxgen@13.12.0",
+     "type": "application",
+     "bom-ref": "pkg:npm/@cdxgen/cdxgen@13.12.0",
+     "publisher": "OWASP Foundation",
+     "authors": [
+      {
+       "name": "OWASP Foundation"
+      }
+     ]
+    }
+   ]
+  },
+  "authors": [
+   {
+    "name": "OWASP Foundation"
+   }
+  ],
+  "lifecycles": [
+   {
+    "phase": "build"
+   }
+  ],
+  "component": {
+   "group": "com.google.code.gson",
+   "name": "gson-parent",
+   "version": "2.10.1",
+   "type": "application",
+   "purl": "pkg:maven/com.google.code.gson/gson-parent@2.10.1?type=pom",
+   "bom-ref": "pkg:maven/com.google.code.gson/gson-parent@2.10.1?type=pom",
+   "properties": [
+    {
+     "name": "internal:SrcFile",
+     "value": "pom.xml"
+    }
+   ],
+   "components": [
+    {
+     "group": "com.google.code.gson",
+     "name": "proto",
+     "version": "2.10.1",
+     "purl": "pkg:maven/com.google.code.gson/proto@2.10.1?type=jar",
+     "type": "application",
+     "bom-ref": "pkg:maven/com.google.code.gson/proto@2.10.1?type=jar",
+     "properties": [
+      {
+       "name": "internal:SrcFile",
+       "value": "proto/pom.xml"
+      }
+     ]
+    },
+    {
+     "group": "com.google.code.gson",
+     "name": "gson-metrics",
+     "version": "2.10.1",
+     "purl": "pkg:maven/com.google.code.gson/gson-metrics@2.10.1?type=jar",
+     "type": "application",
+     "bom-ref": "pkg:maven/com.google.code.gson/gson-metrics@2.10.1?type=jar",
+     "properties": [
+      {
+       "name": "internal:SrcFile",
+       "value": "metrics/pom.xml"
+      }
+     ]
+    },
+    {
+     "group": "com.google.code.gson",
+     "name": "gson",
+     "version": "2.10.1",
+     "purl": "pkg:maven/com.google.code.gson/gson@2.10.1?type=jar",
+     "type": "application",
+     "bom-ref": "pkg:maven/com.google.code.gson/gson@2.10.1?type=jar",
+     "properties": [
+      {
+       "name": "internal:SrcFile",
+       "value": "gson/pom.xml"
+      }
+     ]
+    },
+    {
+     "group": "com.google.code.gson",
+     "name": "gson-extras",
+     "version": "2.10.1",
+     "purl": "pkg:maven/com.google.code.gson/gson-extras@2.10.1?type=jar",
+     "type": "application",
+     "bom-ref": "pkg:maven/com.google.code.gson/gson-extras@2.10.1?type=jar",
+     "properties": [
+      {
+       "name": "internal:SrcFile",
+       "value": "extras/pom.xml"
+      }
+     ]
+    }
+   ]
+  },
+  "properties": [
+   {
+    "name": "cdx:bom:componentNamespaces",
+    "value": "com.fasterxml.jackson.core\\ncom.google.caliper\\ncom.google.code.gson\\ncom.google.guava\\ncom.google.protobuf\\ncom.google.truth\\njavax.annotation\\njunit"
+   },
+   {
+    "name": "cdx:bom:componentSrcFiles",
+    "value": "extras/pom.xml\\ngson/pom.xml\\nmetrics/pom.xml\\npom.xml\\nproto/pom.xml"
+   },
+   {
+    "name": "cdx:bom:componentTypes",
+    "value": "maven"
+   }
+  ]
+ },
+ "components": [
+  {
+   "group": "com.google.code.gson",
+   "name": "gson",
+   "version": "2.10.1",
+   "purl": "pkg:maven/com.google.code.gson/gson@2.10.1?type=jar",
+   "type": "library",
+   "bom-ref": "pkg:maven/com.google.code.gson/gson@2.10.1?type=jar",
+   "properties": [
+    {
+     "name": "internal:SrcFile",
+     "value": "extras/pom.xml"
+    },
+    {
+     "name": "internal:SrcFile",
+     "value": "metrics/pom.xml"
+    },
+    {
+     "name": "internal:SrcFile",
+     "value": "proto/pom.xml"
+    }
+   ],
+   "evidence": {
+    "identity": [
+     {
+      "field": "purl",
+      "confidence": 1,
+      "methods": [
+       {
+        "technique": "manifest-analysis",
+        "confidence": 0.6,
+        "value": "proto/pom.xml"
+       },
+       {
+        "technique": "manifest-analysis",
+        "confidence": 0.6,
+        "value": "metrics/pom.xml"
+       },
+       {
+        "technique": "manifest-analysis",
+        "confidence": 0.6,
+        "value": "extras/pom.xml"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "group": "com.google.protobuf",
+   "name": "protobuf-java",
+   "version": "4.0.0-rc-2",
+   "purl": "pkg:maven/com.google.protobuf/protobuf-java@4.0.0-rc-2?type=jar",
+   "type": "library",
+   "bom-ref": "pkg:maven/com.google.protobuf/protobuf-java@4.0.0-rc-2?type=jar",
+   "properties": [
+    {
+     "name": "internal:SrcFile",
+     "value": "proto/pom.xml"
+    }
+   ],
+   "evidence": {
+    "identity": [
+     {
+      "field": "purl",
+      "confidence": 1,
+      "methods": [
+       {
+        "technique": "manifest-analysis",
+        "confidence": 0.6,
+        "value": "proto/pom.xml"
+       }
+      ],
+      "concludedValue": "proto/pom.xml"
+     }
+    ]
+   }
+  },
+  {
+   "group": "com.google.guava",
+   "name": "guava",
+   "version": "31.1-jre",
+   "purl": "pkg:maven/com.google.guava/guava@31.1-jre?type=jar",
+   "type": "library",
+   "bom-ref": "pkg:maven/com.google.guava/guava@31.1-jre?type=jar",
+   "properties": [
+    {
+     "name": "internal:SrcFile",
+     "value": "proto/pom.xml"
+    }
+   ],
+   "evidence": {
+    "identity": [
+     {
+      "field": "purl",
+      "confidence": 1,
+      "methods": [
+       {
+        "technique": "manifest-analysis",
+        "confidence": 0.6,
+        "value": "proto/pom.xml"
+       }
+      ],
+      "concludedValue": "proto/pom.xml"
+     }
+    ]
+   }
+  },
+  {
+   "group": "junit",
+   "name": "junit",
+   "version": "4.13.2",
+   "scope": "optional",
+   "purl": "pkg:maven/junit/junit@4.13.2?type=jar",
+   "type": "library",
+   "bom-ref": "pkg:maven/junit/junit@4.13.2?type=jar",
+   "properties": [
+    {
+     "name": "internal:SrcFile",
+     "value": "extras/pom.xml"
+    },
+    {
+     "name": "internal:SrcFile",
+     "value": "gson/pom.xml"
+    },
+    {
+     "name": "internal:SrcFile",
+     "value": "proto/pom.xml"
+    }
+   ],
+   "evidence": {
+    "identity": [
+     {
+      "field": "purl",
+      "confidence": 1,
+      "methods": [
+       {
+        "technique": "manifest-analysis",
+        "confidence": 0.6,
+        "value": "proto/pom.xml"
+       },
+       {
+        "technique": "manifest-analysis",
+        "confidence": 0.6,
+        "value": "gson/pom.xml"
+       },
+       {
+        "technique": "manifest-analysis",
+        "confidence": 0.6,
+        "value": "extras/pom.xml"
+       }
+      ]
+     }
+    ]
+   },
+   "tags": [
+    "test"
+   ]
+  },
+  {
+   "group": "com.google.truth",
+   "name": "truth",
+   "version": "1.1.3",
+   "scope": "optional",
+   "purl": "pkg:maven/com.google.truth/truth@1.1.3?type=jar",
+   "type": "library",
+   "bom-ref": "pkg:maven/com.google.truth/truth@1.1.3?type=jar",
+   "properties": [
+    {
+     "name": "internal:SrcFile",
+     "value": "proto/pom.xml"
+    }
+   ],
+   "evidence": {
+    "identity": [
+     {
+      "field": "purl",
+      "confidence": 1,
+      "methods": [
+       {
+        "technique": "manifest-analysis",
+        "confidence": 0.6,
+        "value": "proto/pom.xml"
+       }
+      ],
+      "concludedValue": "proto/pom.xml"
+     }
+    ]
+   }
+  },
+  {
+   "group": "com.fasterxml.jackson.core",
+   "name": "jackson-databind",
+   "version": "2.14.1",
+   "purl": "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.14.1?type=jar",
+   "type": "library",
+   "bom-ref": "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.14.1?type=jar",
+   "properties": [
+    {
+     "name": "internal:SrcFile",
+     "value": "metrics/pom.xml"
+    }
+   ],
+   "evidence": {
+    "identity": [
+     {
+      "field": "purl",
+      "confidence": 1,
+      "methods": [
+       {
+        "technique": "manifest-analysis",
+        "confidence": 0.6,
+        "value": "metrics/pom.xml"
+       }
+      ],
+      "concludedValue": "metrics/pom.xml"
+     }
+    ]
+   }
+  },
+  {
+   "group": "com.google.caliper",
+   "name": "caliper",
+   "version": "1.0-beta-3",
+   "purl": "pkg:maven/com.google.caliper/caliper@1.0-beta-3?type=jar",
+   "type": "library",
+   "bom-ref": "pkg:maven/com.google.caliper/caliper@1.0-beta-3?type=jar",
+   "properties": [
+    {
+     "name": "internal:SrcFile",
+     "value": "metrics/pom.xml"
+    }
+   ],
+   "evidence": {
+    "identity": [
+     {
+      "field": "purl",
+      "confidence": 1,
+      "methods": [
+       {
+        "technique": "manifest-analysis",
+        "confidence": 0.6,
+        "value": "metrics/pom.xml"
+       }
+      ],
+      "concludedValue": "metrics/pom.xml"
+     }
+    ]
+   }
+  },
+  {
+   "group": "javax.annotation",
+   "name": "jsr250-api",
+   "version": "1.0",
+   "purl": "pkg:maven/javax.annotation/jsr250-api@1.0?type=jar",
+   "type": "library",
+   "bom-ref": "pkg:maven/javax.annotation/jsr250-api@1.0?type=jar",
+   "properties": [
+    {
+     "name": "internal:SrcFile",
+     "value": "extras/pom.xml"
+    }
+   ],
+   "evidence": {
+    "identity": [
+     {
+      "field": "purl",
+      "confidence": 1,
+      "methods": [
+       {
+        "technique": "manifest-analysis",
+        "confidence": 0.6,
+        "value": "extras/pom.xml"
+       }
+      ],
+      "concludedValue": "extras/pom.xml"
+     }
+    ]
+   }
+  }
+ ],
+ "dependencies": [],
+ "annotations": [
+  {
+   "bom-ref": "metadata-annotations",
+   "subjects": [
+    "pkg:maven/com.google.code.gson/gson-parent@2.10.1?type=pom"
+   ],
+   "annotator": {
+    "component": {
+     "group": "@cdxgen",
+     "name": "cdxgen",
+     "version": "13.12.0",
+     "purl": "pkg:npm/%40cdxgen/cdxgen@13.12.0",
+     "type": "application",
+     "bom-ref": "pkg:npm/@cdxgen/cdxgen@13.12.0",
+     "publisher": "OWASP Foundation",
+     "authors": [
+      {
+       "name": "OWASP Foundation"
+      }
+     ]
+    }
+   },
+   "timestamp": "2026-12-30T07:21:29Z",
+   "text": "This Software Bill-of-Materials (SBOM) document was created on Wednesday, December 30, 2026 with cdxgen. The data was captured during the build lifecycle phase. The document describes an application named 'gson-parent' with version '2.10.1'. The application also has 4 child modules/components. The package type in this SBOM is maven with 8 purl namespaces described under components. The components were identified from 5 source files."
+  }
+ ],
+ "citations": [
+  {
+   "expressions": [
+    "$.components"
+   ],
+   "attributedTo": "pkg:npm/@cdxgen/cdxgen@13.12.0",
+   "note": "Component inventory collected by cdxgen 13.12.0.",
+   "timestamp": "2026-12-30T07:21:29Z"
+  }
+ ]
+}

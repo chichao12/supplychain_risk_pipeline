@@ -13,11 +13,12 @@ import json
 from pathlib import Path
 from typing import Any
 
+from ..images import image_ref
 from ..models import Confidence, Finding, Dimension, FindingType, Subject, now_iso
 from ..models import MetaValue
 from .base import AdapterContext, AdapterResult, BaseAdapter
 
-ORT_IMAGE = "ghcr.io/oss-review-toolkit/ort:latest"
+ORT_IMAGE_KEY = "ort"  # A1: 执行引用一律 image_ref(ORT_IMAGE_KEY) = name@digest
 
 # ORT 102 双配置文件（实测 probe23/25b/27/29，见 tool_matrix 边界 #3b/#3c）：
 # - 全局 config（-c）：ort.analyzer 块（启用包管理器等）
@@ -64,7 +65,7 @@ class OrtAnalyzerAdapter(BaseAdapter):
         if stale.exists():
             stale.unlink()
         run = ctx.executor.docker_run(
-            ORT_IMAGE,
+            image_ref(ORT_IMAGE_KEY),
             # ORT 102（2026-12 镜像）配置重构：analyzer 配置移入全局 config
             # （-c），excludes 留在 RepositoryConfiguration（顶层键，无 ort:
             # 包装）——两文件分传（实测 UnrecognizedPropertyException 定位）。

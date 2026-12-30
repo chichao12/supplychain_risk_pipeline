@@ -58,5 +58,13 @@ if cm.exists():
         print(f"  {c.get('name')}@{c.get('version')} registry={bool(reg)}")
 EOF
 
+# A4 假绿防线：产物必须比应用代码新，否则置 95（watcher 据此报警）
+if bash /opt/scrp/app/scripts/assert_fresh_run.sh "$RUN" /opt/scrp/app "e2e-maven"; then
+  :
+else
+  echo "A4_ASSERT_FAILED: 见上方 A4_FAIL 输出"
+  E2E_RC=95
+fi
+
 echo "$E2E_RC" > /opt/scrp/logs/e2e-maven.done
 echo "MARKER_WRITTEN=$E2E_RC"

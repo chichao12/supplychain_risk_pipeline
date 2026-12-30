@@ -30,10 +30,13 @@ def main(argv: list[str] | None = None) -> int:
     p1.add_argument("--config", default=None, help="评估规则 YAML 路径")
     p1.add_argument("--github-token", default=None, help="GitHub token（可选，提高 API 限额）")
     p1.add_argument("--skip-scan", action="store_true", help="仅执行阶段1-5（调试用）")
+    p1.add_argument("--skip-image-lock", action="store_true",
+                    help="显式豁免镜像 digest 预检（A1；记入运行状态，慎用）")
 
     p2 = sub.add_parser("resume", help="从已有 run 目录断点续跑")
     p2.add_argument("--run-dir", required=True)
     p2.add_argument("--skip-scan", action="store_true")
+    p2.add_argument("--skip-image-lock", action="store_true")
 
     args = ap.parse_args(argv)
 
@@ -41,7 +44,9 @@ def main(argv: list[str] | None = None) -> int:
         orch = Orchestrator.from_cli(args)
         return orch.run()
     if args.cmd == "resume":
-        orch = Orchestrator.resume(Path(args.run_dir))
+        orch = Orchestrator.resume(Path(args.run_dir),
+                                   skip_scan=args.skip_scan,
+                                   skip_image_lock=args.skip_image_lock)
         return orch.run()
 
     return 2

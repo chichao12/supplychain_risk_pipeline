@@ -89,6 +89,9 @@
 | 21 | poetry"七跑"假绿：watcher 立即报全 done/68 findings/exit=0，但新代码从未执行（advisor-result mtime 早于 scp 时间） | `reset_and_resume.sh` 通用脚本**写死 mocha**：`rm e2e-mocha.done` + `nohup resume_e2e_mocha.sh`——传入 poetry 的 run_dir 后 reset 部分生效（s06-s09 变 pending），但启动的是 mocha 空转（秒退 exit=0）；poetry 的 done marker 是六跑残留，watcher 第一轮轮询即命中旧 marker → 回放六跑的 out 文件当作新结果。**假绿的三个破绽**：stages 全 done 却与 reset 输出矛盾、数字与六跑一字不差、产物 mtime 早于代码 mtime | reset_and_resume.sh 参数化：`reset_and_resume.sh <run_dir> <runner_script> <stage...>`，done/out 路径由 `basename(run_dir)` 推导；验证手段固化：**新跑之后核对产物 mtime > 代码 mtime**；mocha 完整性复查未受损（全 done、report 109KB/425KB） |
 | 22 | cdxgen maven 模式**执行 mvn 构建**——违反"不执行目标构建"硬规则，且流水线此前只是"碰巧"安全 | depscan 镜像内置 mvn 3.10.3/gradle 9.9.4（`/opt/maven`、`/opt/gradle`）；cdxgen `-t maven` 检测到 mvn 即执行构建生成完整依赖树（宽松环境 gson 实测 **45 组件**）。E2E 里 mvn 被容器资源限制（1500m/1.5cpu/pids256）杀死，cdxgen 才降级为静态 pom 解析（8 组件）——执行安全靠资源限制的**副作用**而非设计，换台宽松机器即违规且 BOM 不可复现（A vs B 差 37 组件） | 三配置对照实验定案后（`exp_maven_exec_safety2.sh`），runner 新增 `block_paths` 参数（空 tmpfs ro 遮蔽镜像内路径），`CdxgenAdapter(target="maven")` 强制 `block_paths=["/opt/maven","/opt/gradle"]`——把巧合安全升级为**确定性设计**；实验 C 与 E2E 产物逐组件一致，修复不改变行为（详见 tool_matrix 边界 #9） |
 | 23 | Maven Central solrsearch 连续请求限流：gson E2E 一跑 8 组件仅 3 个补全成功、5 个 `network_error`（junit@4.13.2 等 Central 上明确存在的坐标也被限流拒绝） | search.maven.org solrsearch 对连续请求限流（同一流水线循环内 8 连发）；单次失败即记 `_error`，无退避 | `MavenCentralClient.version_meta` 对 `network_error` 加 1.2s 退避重试一次；二跑命中 3/8 → **5/8**（gson/guava 新命中），余 3 个仍限流——**如实记 Unknown 附原因，不编造**（设计语义生效）；残留边界已登记（tool_matrix 边界 #9 末条） |
+| 24 | 优化版 E2E maven 首跑 s09 崩溃：`AttributeError: 'MetaValue' object has no attribute 'to_dict'` → E2E_RC=3、report 空（s01-s08 全 done，OSV 双源合并/registry 补全/A4 断言均正常） | A2 新增的 `evidence.py::evidence_quality_view` 调用了 MetaValue 上不存在的 `to_dict()` 方法（笔误——MetaValue 是 dataclass，从未定义该方法） | 改用 `dataclasses.asdict()`（与 Subject/ToolRun 序列化同法）；本地+服务器单测全绿 |
+| 25 | cdxgen maven 静态 BOM 的 `dependencies` 为**空数组** → `direct_purls` 恒空 → maven_resolver 空转（0 节点），B2 传递闭包完全未生效 | cdxgen `-t maven` 遮蔽 mvn 后降级为静态 pom 解析，只填 components 不填依赖图（fixture 实测 deps count=0；root `gson-parent@2.10.1?type=pom` 甚至不在 packages 里） | s04 对 maven 增加回退：`direct_purls` 为空时以 BOM components 全集（8 个 `pkg:maven` purl）作 resolver roots——静态解析口径下 BOM 全集即 pom.xml 顶层直接依赖；传递闭包由 repo1 POM 递归补齐 |
+| 26 | resolver roots 解析把 purl qualifier 吃进版本号（`gson@2.10.1?type=jar` → version=`2.10.1?type=jar`）→ repo1 POM 404、0 节点 | cdxgen 组件 purl 全部带 `?type=jar` qualifier（fixture 8/8 实锤）；`resolve_roots` 正则 `@(.+)$` 贪婪匹配到行尾 | 正则改 `@([^?]+)` 剥离 qualifier（maven_resolver.py，本地单测覆盖） |
 
 ## 5. 待验证项（服务器恢复后执行，⏳）
 
@@ -130,12 +133,41 @@
    确定性保证生效）；findings/recommendation 与一跑一致；registry 命中 3/8 →
    **5/8**（重试生效）；产物 mtime（07:21-07:25）> 代码 mtime（07:21:17）非假绿；
    report.html 30KB + report.json 47KB 已拉回 `artifacts\e2e-maven\`。
-   **路径语义定案**：maven 产物为直接依赖全集（cdxgen 静态解析 pom，日志明示
-   "Falling back to parsing pom.xml files"），不含深传递链——BOM dependencies
-   图无根连线（direct_purls=[]），直接/传递与 scope 分类由 `read_pom_xml`
-   清单分类补齐（junit/truth 正确标 test）；残留边界登记 tool_matrix 边界 #9
+   ~~路径语义定案~~（已被优化轮 B2 收敛，历史事实保留）：maven 产物原为
+   直接依赖全集（cdxgen 静态解析 pom），传递链缺失——优化轮 `maven_resolver`
+   以 repo1 POM 递归补齐传递闭包（见下方第 7 条与 tool_matrix 边界 #11）
 5. **ScanCode.io 服务器安装验证**：✅ 通道验证通过（2026-12-30）——PyPI 最新
    scancodeio 36.1.0 可达（pip index 正常返回 44 个版本历史）、Docker 镜像
    `ghcr.io/aboutcode-org/scancode.io:latest` amd64 manifest 可查；完整安装与
    扫描冒烟不接入本轮 Demo 流水线（按约定仅验证可用性）；
 6. 服务器断点续跑/缓存行为实测（→ 并入 #2 的 resume 续跑一并验证）。
+7. **优化版 E2E 三连（A1-A4 + B1-B6 优化轮，2026-12-30）**：✅ 完成——
+   maven/mocha/poetry 各一跑全绿（`E2E_EXIT=0` ×3、`A4_OK` ×3、
+   `image_lock verified=true` ×3，三连总时长约 5.5 分钟）：
+   - **maven（gson）**：cdxgen 8 组件 → **`maven_resolver` 传递闭包 39 节点**
+     （poms_loaded 61 / conflicts 17 / skipped 72）→ **`components_maven` 47 条**
+     （8 直接 + 39 传递，`basis=transitive-closure(repo1-pom-metadata)`）；
+     s05 registry **47/47 成功**（solrsearch 时代 5/8 → repo1 直查时代 47/47）；
+     s06 dep-scan 34 条 + **OSV 直连**（47 purl 命中 8 组件）34 条 = 69 原始发现；
+     48 主体评估（features 29 + 直接兜底 19，口径核查对齐）；
+     recommendation=暂不推荐。首跑 s09 崩（#24）、resolver 空转（#25）、
+     qualifier 吃版本（#26）三缺陷修复部署后重跑全绿；报告已拉回
+     `artifacts\e2e-maven\report\`。
+   - **mocha**：cdxgen 1709 组件 / 91 直接；s05 补全 直接 137（registry
+     137/137）/ 传递 1572；dep-scan 362 条 + **OSV 直连在 1709 purl 规模
+     正常工作**（命中 125 组件）378 条 = 741 原始发现；244 主体
+     （features 237 + 直接兜底 7，核查对齐——**旧 374 为缺陷 #15 的
+     虚高口径**，同组件双评估）；**npm downloads 137/137 直接组件有值**
+     （B6）；attestations 137 个直接组件均如实记"该版本未发布 provenance
+     attestations"（mocha 10.2.0 时代依赖包早于 provenance 普及，
+     Unknown 语义不编造，B5）；Scorecard 6.2 + 低分项 6 个（B4）。
+   - **poetry**：ORT 分析 62 组件；dep-scan 67 条 + **OSV 直连 141 条**——
+     与旧 ORT advise 七跑的 141 条完全一致（**OSV API 直连替代的数据
+     等效性交叉验证**）= 209 原始发现；63 主体（22 直接 + 40 传递 +
+     software，与旧口径一致）；license 62/62（ORT BOM 来源）；Scorecard
+     3.1 + 低分项 9 个。
+   - **证据质量段（A2）**：三 run 均 `vdb_age_days=0`、`vdb_is_current=True`
+     （上游 v7.0.11 / 2026-12-22）、`vdb_cve_count=935590`；Scorecard
+     总分与低分检查项进 HTML"证据质量"段（渲染验证 ✓）。验收核查脚本
+     `scripts/verify_b2b6.py` 逐 run 输出存档 `artifacts\verify-e2e-*.txt`；
+     报告三份拉回 `artifacts\e2e-{maven,mocha,poetry}\report\`。

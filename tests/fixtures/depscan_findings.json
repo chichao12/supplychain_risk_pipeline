@@ -1,0 +1,1111 @@
+[
+ {
+  "id": "dsf1:02f809ca5207e7b344219473f2520ca07b8748f6bfc095bb51b1779e7f193368",
+  "category": "vulnerability",
+  "rule": "CVE-2024-7254",
+  "title": "CVE-2024-7254 affects pkg:maven/com.google.protobuf/protobuf-java@4.0.0-rc-2?type=jar",
+  "severity": "high",
+  "coverage": {
+   "state": "assessed"
+  },
+  "producer": {
+   "name": "dep-scan",
+   "version": "7.0.0"
+  },
+  "cwes": [
+   20,
+   400,
+   787
+  ],
+  "components": [
+   "pkg:maven/com.google.protobuf/protobuf-java@4.0.0-rc-2?type=jar"
+  ],
+  "matched_by": "pkg:maven/com.google.protobuf/protobuf-java@4.0.0-rc-2?type=jar",
+  "purl_prefixes": [
+   "pkg:maven/com.google.protobuf/protobuf-java"
+  ],
+  "match_via": [
+   "direct"
+  ],
+  "exploitability": {
+   "axes": {
+    "presence": "likely",
+    "reach": "not_assessed",
+    "exposure": "not_assessed",
+    "barrier": "not_assessed"
+   },
+   "grade": "moderate",
+   "rule": "assessed",
+   "unassessed": [
+    "reach",
+    "exposure",
+    "barrier"
+   ],
+   "sources": {
+    "presence": [
+     "vdb",
+     "cdxgen"
+    ]
+   }
+  },
+  "fix": {
+   "fixed_versions": [
+    "4.27.5"
+   ],
+   "recommendation": "Upgrade maven/com.google.protobuf/protobuf-java from 4.0.0-rc-2 to 4.27.5 to resolve 1 finding."
+  },
+  "references": [
+   {
+    "url": "https://github.com/protocolbuffers/protobuf/security/advisories/GHSA-735f-pc8j-v9w8",
+    "type": "advisory"
+   },
+   {
+    "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-7254",
+    "type": "advisory"
+   },
+   {
+    "url": "https://github.com/rubysec/ruby-advisory-db/blob/master/gems/google-protobuf/CVE-2024-7254.yml",
+    "type": "advisory"
+   },
+   {
+    "url": "https://security.netapp.com/advisory/ntap-20241213-0010",
+    "type": "advisory"
+   },
+   {
+    "url": "https://security.netapp.com/advisory/ntap-20250418-0006",
+    "type": "advisory"
+   },
+   {
+    "url": "https://github.com/advisories/GHSA-735f-pc8j-v9w8",
+    "type": "advisory"
+   }
+  ],
+  "properties": [
+   {
+    "name": "depscan:prioritized",
+    "value": "false"
+   },
+   {
+    "name": "depscan:usage_data",
+    "value": "false"
+   },
+   {
+    "name": "depscan:exploitability:grade",
+    "value": "moderate"
+   },
+   {
+    "name": "depscan:exploitability:rule",
+    "value": "assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:presence",
+    "value": "likely"
+   },
+   {
+    "name": "depscan:exploitability:axis:reach",
+    "value": "not_assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:exposure",
+    "value": "not_assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:barrier",
+    "value": "not_assessed"
+   }
+  ],
+  "component_handles": [
+   "cmp-e8711945da2c"
+  ]
+ },
+ {
+  "id": "dsf1:541081134828862019acb24fda3dfde3bce7b30fdfc3171aef9c0044bf601f35",
+  "category": "vulnerability",
+  "rule": "CVE-2026-102554",
+  "title": "CVE-2026-102554 affects pkg:maven/com.google.guava/guava@31.1-jre?type=jar",
+  "severity": "high",
+  "coverage": {
+   "state": "assessed"
+  },
+  "producer": {
+   "name": "dep-scan",
+   "version": "7.0.0"
+  },
+  "cwes": [
+   400,
+   502,
+   770
+  ],
+  "components": [
+   "pkg:maven/com.google.guava/guava@31.1-jre?type=jar"
+  ],
+  "matched_by": "pkg:maven/com.google.guava/guava@31.1-jre?type=jar",
+  "purl_prefixes": [
+   "pkg:maven/com.google.guava/guava"
+  ],
+  "match_via": [
+   "direct"
+  ],
+  "exploitability": {
+   "axes": {
+    "presence": "likely",
+    "reach": "not_assessed",
+    "exposure": "not_assessed",
+    "barrier": "not_assessed"
+   },
+   "grade": "moderate",
+   "rule": "assessed",
+   "unassessed": [
+    "reach",
+    "exposure",
+    "barrier"
+   ],
+   "sources": {
+    "presence": [
+     "vdb",
+     "cdxgen"
+    ]
+   }
+  },
+  "fix": {
+   "fixed_versions": [
+    "33.7.2-android"
+   ],
+   "recommendation": "Upgrade maven/com.google.guava/guava from 31.1-jre to 33.7.2-android to resolve 3 findings."
+  },
+  "references": [
+   {
+    "url": "https://github.com/google/guava/security/advisories/GHSA-xxph-c9ww-hj94",
+    "type": "advisory"
+   },
+   {
+    "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-102554",
+    "type": "advisory"
+   },
+   {
+    "url": "https://github.com/advisories/GHSA-xxph-c9ww-hj94",
+    "type": "advisory"
+   }
+  ],
+  "properties": [
+   {
+    "name": "depscan:prioritized",
+    "value": "false"
+   },
+   {
+    "name": "depscan:usage_data",
+    "value": "false"
+   },
+   {
+    "name": "depscan:exploitability:grade",
+    "value": "moderate"
+   },
+   {
+    "name": "depscan:exploitability:rule",
+    "value": "assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:presence",
+    "value": "likely"
+   },
+   {
+    "name": "depscan:exploitability:axis:reach",
+    "value": "not_assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:exposure",
+    "value": "not_assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:barrier",
+    "value": "not_assessed"
+   }
+  ],
+  "component_handles": [
+   "cmp-e23d1e5f0f2a"
+  ]
+ },
+ {
+  "id": "dsf1:42ed712f5eb47763f03032572a089b58988ac1ff9542ddd0e381e273abc8a458",
+  "category": "vulnerability",
+  "rule": "CVE-2023-2976",
+  "title": "CVE-2023-2976 affects pkg:maven/com.google.guava/guava@31.1-jre?type=jar",
+  "severity": "medium",
+  "coverage": {
+   "state": "assessed"
+  },
+  "producer": {
+   "name": "dep-scan",
+   "version": "7.0.0"
+  },
+  "cwes": [
+   379,
+   552
+  ],
+  "components": [
+   "pkg:maven/com.google.guava/guava@31.1-jre?type=jar"
+  ],
+  "matched_by": "pkg:maven/com.google.guava/guava@31.1-jre?type=jar",
+  "purl_prefixes": [
+   "pkg:maven/com.google.guava/guava"
+  ],
+  "match_via": [
+   "direct"
+  ],
+  "exploitability": {
+   "axes": {
+    "presence": "likely",
+    "reach": "not_assessed",
+    "exposure": "not_assessed",
+    "barrier": "not_assessed"
+   },
+   "grade": "moderate",
+   "rule": "assessed",
+   "unassessed": [
+    "reach",
+    "exposure",
+    "barrier"
+   ],
+   "sources": {
+    "presence": [
+     "vdb",
+     "cdxgen"
+    ]
+   }
+  },
+  "fix": {
+   "fixed_versions": [
+    "33.7.2-android",
+    "32.0.0-android"
+   ],
+   "recommendation": "Upgrade maven/com.google.guava/guava from 31.1-jre to 33.7.2-android to resolve 3 findings."
+  },
+  "references": [
+   {
+    "url": "https://nvd.nist.gov/vuln/detail/CVE-2023-2976",
+    "type": "advisory"
+   },
+   {
+    "url": "https://security.netapp.com/advisory/ntap-20230818-0008",
+    "type": "advisory"
+   },
+   {
+    "url": "https://security.netapp.com/advisory/ntap-20241108-0002",
+    "type": "advisory"
+   },
+   {
+    "url": "https://www.intel.com/content/www/us/en/security-center/advisory/intel-sa-01006.html",
+    "type": "advisory"
+   },
+   {
+    "url": "https://github.com/advisories/GHSA-7g45-4rm6-3mm3",
+    "type": "advisory"
+   }
+  ],
+  "properties": [
+   {
+    "name": "depscan:prioritized",
+    "value": "false"
+   },
+   {
+    "name": "depscan:usage_data",
+    "value": "false"
+   },
+   {
+    "name": "depscan:exploitability:grade",
+    "value": "moderate"
+   },
+   {
+    "name": "depscan:exploitability:rule",
+    "value": "assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:presence",
+    "value": "likely"
+   },
+   {
+    "name": "depscan:exploitability:axis:reach",
+    "value": "not_assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:exposure",
+    "value": "not_assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:barrier",
+    "value": "not_assessed"
+   }
+  ],
+  "component_handles": [
+   "cmp-e23d1e5f0f2a"
+  ]
+ },
+ {
+  "id": "dsf1:7b0f9d70ab45ad33680615100d5813e0bfe1cd55cca51203c5a1d052a587e2f5",
+  "category": "vulnerability",
+  "rule": "CVE-2020-8908",
+  "title": "CVE-2020-8908 affects pkg:maven/com.google.guava/guava@31.1-jre?type=jar",
+  "severity": "low",
+  "coverage": {
+   "state": "assessed"
+  },
+  "producer": {
+   "name": "dep-scan",
+   "version": "7.0.0"
+  },
+  "cwes": [
+   173,
+   200,
+   378,
+   732
+  ],
+  "components": [
+   "pkg:maven/com.google.guava/guava@31.1-jre?type=jar"
+  ],
+  "matched_by": "pkg:maven/com.google.guava/guava@31.1-jre?type=jar",
+  "purl_prefixes": [
+   "pkg:maven/com.google.guava/guava"
+  ],
+  "match_via": [
+   "direct"
+  ],
+  "exploitability": {
+   "axes": {
+    "presence": "likely",
+    "reach": "not_assessed",
+    "exposure": "not_assessed",
+    "barrier": "not_assessed"
+   },
+   "grade": "moderate",
+   "rule": "assessed",
+   "unassessed": [
+    "reach",
+    "exposure",
+    "barrier"
+   ],
+   "sources": {
+    "presence": [
+     "vdb",
+     "cdxgen"
+    ]
+   }
+  },
+  "fix": {
+   "fixed_versions": [
+    "33.7.2-android",
+    "32.0.0-android"
+   ],
+   "recommendation": "Upgrade maven/com.google.guava/guava from 31.1-jre to 33.7.2-android to resolve 3 findings."
+  },
+  "references": [
+   {
+    "url": "https://nvd.nist.gov/vuln/detail/CVE-2020-8908",
+    "type": "advisory"
+   },
+   {
+    "url": "https://www.oracle.com/security-alerts/cpuoct2021.html",
+    "type": "advisory"
+   },
+   {
+    "url": "https://www.oracle.com/security-alerts/cpujan2022.html",
+    "type": "advisory"
+   },
+   {
+    "url": "https://www.oracle.com/security-alerts/cpuapr2022.html",
+    "type": "advisory"
+   },
+   {
+    "url": "https://www.oracle.com/security-alerts/cpuApr2021.html",
+    "type": "advisory"
+   },
+   {
+    "url": "https://www.oracle.com//security-alerts/cpujul2021.html",
+    "type": "advisory"
+   },
+   {
+    "url": "https://snyk.io/vuln/SNYK-JAVA-COMGOOGLEGUAVA-1015415",
+    "type": "advisory"
+   },
+   {
+    "url": "https://security.netapp.com/advisory/ntap-20220210-0003",
+    "type": "advisory"
+   },
+   {
+    "url": "https://github.com/advisories/GHSA-5mg8-w23w-74h3",
+    "type": "advisory"
+   }
+  ],
+  "properties": [
+   {
+    "name": "depscan:prioritized",
+    "value": "false"
+   },
+   {
+    "name": "depscan:usage_data",
+    "value": "false"
+   },
+   {
+    "name": "depscan:exploitability:grade",
+    "value": "moderate"
+   },
+   {
+    "name": "depscan:exploitability:rule",
+    "value": "assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:presence",
+    "value": "likely"
+   },
+   {
+    "name": "depscan:exploitability:axis:reach",
+    "value": "not_assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:exposure",
+    "value": "not_assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:barrier",
+    "value": "not_assessed"
+   }
+  ],
+  "component_handles": [
+   "cmp-e23d1e5f0f2a"
+  ]
+ },
+ {
+  "id": "dsf1:40c10d3eed83dfd8362adda14c7a149acecbd07786d3b53dd0fd2618096ab04e",
+  "category": "vulnerability",
+  "rule": "CVE-2026-91777",
+  "title": "CVE-2026-91777 affects pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.14.1?type=jar",
+  "severity": "high",
+  "coverage": {
+   "state": "assessed"
+  },
+  "producer": {
+   "name": "dep-scan",
+   "version": "7.0.0"
+  },
+  "cwes": [
+   400
+  ],
+  "components": [
+   "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.14.1?type=jar"
+  ],
+  "matched_by": "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.14.1?type=jar",
+  "purl_prefixes": [
+   "pkg:maven/com.fasterxml.jackson.core/jackson-databind"
+  ],
+  "match_via": [
+   "direct"
+  ],
+  "exploitability": {
+   "axes": {
+    "presence": "likely",
+    "reach": "not_assessed",
+    "exposure": "not_assessed",
+    "barrier": "not_assessed"
+   },
+   "grade": "moderate",
+   "rule": "assessed",
+   "unassessed": [
+    "reach",
+    "exposure",
+    "barrier"
+   ],
+   "sources": {
+    "presence": [
+     "vdb",
+     "cdxgen"
+    ]
+   }
+  },
+  "fix": {
+   "fixed_versions": [
+    "2.18.11"
+   ],
+   "recommendation": "Upgrade maven/com.fasterxml.jackson.core/jackson-databind from 2.14.1 to 2.18.11 to resolve 11 findings."
+  },
+  "references": [
+   {
+    "url": "https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-cxp5-3px4-pw24",
+    "type": "advisory"
+   },
+   {
+    "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-91777",
+    "type": "advisory"
+   },
+   {
+    "url": "https://github.com/advisories/GHSA-cxp5-3px4-pw24",
+    "type": "advisory"
+   }
+  ],
+  "properties": [
+   {
+    "name": "depscan:prioritized",
+    "value": "false"
+   },
+   {
+    "name": "depscan:usage_data",
+    "value": "false"
+   },
+   {
+    "name": "depscan:exploitability:grade",
+    "value": "moderate"
+   },
+   {
+    "name": "depscan:exploitability:rule",
+    "value": "assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:presence",
+    "value": "likely"
+   },
+   {
+    "name": "depscan:exploitability:axis:reach",
+    "value": "not_assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:exposure",
+    "value": "not_assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:barrier",
+    "value": "not_assessed"
+   }
+  ],
+  "component_handles": [
+   "cmp-c1673e5ee5c2"
+  ]
+ },
+ {
+  "id": "dsf1:f3e67d014febcc91440f0f17ea619b800b327e7dd419279eb4407500fd1cba59",
+  "category": "vulnerability",
+  "rule": "CVE-2026-91776",
+  "title": "CVE-2026-91776 affects pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.14.1?type=jar",
+  "severity": "high",
+  "coverage": {
+   "state": "assessed"
+  },
+  "producer": {
+   "name": "dep-scan",
+   "version": "7.0.0"
+  },
+  "cwes": [
+   400
+  ],
+  "components": [
+   "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.14.1?type=jar"
+  ],
+  "matched_by": "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.14.1?type=jar",
+  "purl_prefixes": [
+   "pkg:maven/com.fasterxml.jackson.core/jackson-databind"
+  ],
+  "match_via": [
+   "direct"
+  ],
+  "exploitability": {
+   "axes": {
+    "presence": "likely",
+    "reach": "not_assessed",
+    "exposure": "not_assessed",
+    "barrier": "not_assessed"
+   },
+   "grade": "moderate",
+   "rule": "assessed",
+   "unassessed": [
+    "reach",
+    "exposure",
+    "barrier"
+   ],
+   "sources": {
+    "presence": [
+     "vdb",
+     "cdxgen"
+    ]
+   }
+  },
+  "fix": {
+   "fixed_versions": [
+    "2.18.11"
+   ],
+   "recommendation": "Upgrade maven/com.fasterxml.jackson.core/jackson-databind from 2.14.1 to 2.18.11 to resolve 11 findings."
+  },
+  "references": [
+   {
+    "url": "https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-wv8q-qhhj-9h54",
+    "type": "advisory"
+   },
+   {
+    "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-91776",
+    "type": "advisory"
+   },
+   {
+    "url": "https://github.com/advisories/GHSA-wv8q-qhhj-9h54",
+    "type": "advisory"
+   }
+  ],
+  "properties": [
+   {
+    "name": "depscan:prioritized",
+    "value": "false"
+   },
+   {
+    "name": "depscan:usage_data",
+    "value": "false"
+   },
+   {
+    "name": "depscan:exploitability:grade",
+    "value": "moderate"
+   },
+   {
+    "name": "depscan:exploitability:rule",
+    "value": "assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:presence",
+    "value": "likely"
+   },
+   {
+    "name": "depscan:exploitability:axis:reach",
+    "value": "not_assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:exposure",
+    "value": "not_assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:barrier",
+    "value": "not_assessed"
+   }
+  ],
+  "component_handles": [
+   "cmp-c1673e5ee5c2"
+  ]
+ },
+ {
+  "id": "dsf1:c78ad122994840a2e55db3010383bae3c83318f8668bc04e56d50393669908cf",
+  "category": "vulnerability",
+  "rule": "CVE-2026-83557",
+  "title": "CVE-2026-83557 affects pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.14.1?type=jar",
+  "severity": "medium",
+  "coverage": {
+   "state": "assessed"
+  },
+  "producer": {
+   "name": "dep-scan",
+   "version": "7.0.0"
+  },
+  "cwes": [
+   502,
+   915
+  ],
+  "components": [
+   "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.14.1?type=jar"
+  ],
+  "matched_by": "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.14.1?type=jar",
+  "purl_prefixes": [
+   "pkg:maven/com.fasterxml.jackson.core/jackson-databind"
+  ],
+  "match_via": [
+   "direct"
+  ],
+  "exploitability": {
+   "axes": {
+    "presence": "likely",
+    "reach": "not_assessed",
+    "exposure": "not_assessed",
+    "barrier": "not_assessed"
+   },
+   "grade": "moderate",
+   "rule": "assessed",
+   "unassessed": [
+    "reach",
+    "exposure",
+    "barrier"
+   ],
+   "sources": {
+    "presence": [
+     "vdb",
+     "cdxgen"
+    ]
+   }
+  },
+  "fix": {
+   "fixed_versions": [
+    "2.18.11",
+    "2.18.10"
+   ],
+   "recommendation": "Upgrade maven/com.fasterxml.jackson.core/jackson-databind from 2.14.1 to 2.18.11 to resolve 11 findings."
+  },
+  "references": [
+   {
+    "url": "https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-gx83-3vf8-gh7j",
+    "type": "advisory"
+   },
+   {
+    "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-83557",
+    "type": "advisory"
+   },
+   {
+    "url": "https://github.com/advisories/GHSA-gx83-3vf8-gh7j",
+    "type": "advisory"
+   }
+  ],
+  "properties": [
+   {
+    "name": "depscan:prioritized",
+    "value": "false"
+   },
+   {
+    "name": "depscan:usage_data",
+    "value": "false"
+   },
+   {
+    "name": "depscan:exploitability:grade",
+    "value": "moderate"
+   },
+   {
+    "name": "depscan:exploitability:rule",
+    "value": "assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:presence",
+    "value": "likely"
+   },
+   {
+    "name": "depscan:exploitability:axis:reach",
+    "value": "not_assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:exposure",
+    "value": "not_assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:barrier",
+    "value": "not_assessed"
+   }
+  ],
+  "component_handles": [
+   "cmp-c1673e5ee5c2"
+  ]
+ },
+ {
+  "id": "dsf1:aed491b5c617e932f7724f21b841ab2c75e1c360739f74123fde0fd39a6cd302",
+  "category": "vulnerability",
+  "rule": "CVE-2026-77310",
+  "title": "CVE-2026-77310 affects pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.14.1?type=jar",
+  "severity": "medium",
+  "coverage": {
+   "state": "assessed"
+  },
+  "producer": {
+   "name": "dep-scan",
+   "version": "7.0.0"
+  },
+  "cwes": [
+   918
+  ],
+  "components": [
+   "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.14.1?type=jar"
+  ],
+  "matched_by": "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.14.1?type=jar",
+  "purl_prefixes": [
+   "pkg:maven/com.fasterxml.jackson.core/jackson-databind"
+  ],
+  "match_via": [
+   "direct"
+  ],
+  "exploitability": {
+   "axes": {
+    "presence": "likely",
+    "reach": "not_assessed",
+    "exposure": "not_assessed",
+    "barrier": "not_assessed"
+   },
+   "grade": "moderate",
+   "rule": "assessed",
+   "unassessed": [
+    "reach",
+    "exposure",
+    "barrier"
+   ],
+   "sources": {
+    "presence": [
+     "vdb",
+     "cdxgen"
+    ]
+   }
+  },
+  "fix": {
+   "fixed_versions": [
+    "2.18.11",
+    "2.18.9"
+   ],
+   "recommendation": "Upgrade maven/com.fasterxml.jackson.core/jackson-databind from 2.14.1 to 2.18.11 to resolve 11 findings."
+  },
+  "references": [
+   {
+    "url": "https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-vvgp-rfg2-7rr6",
+    "type": "advisory"
+   },
+   {
+    "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-77310",
+    "type": "advisory"
+   },
+   {
+    "url": "https://github.com/advisories/GHSA-vvgp-rfg2-7rr6",
+    "type": "advisory"
+   }
+  ],
+  "properties": [
+   {
+    "name": "depscan:prioritized",
+    "value": "false"
+   },
+   {
+    "name": "depscan:usage_data",
+    "value": "false"
+   },
+   {
+    "name": "depscan:exploitability:grade",
+    "value": "moderate"
+   },
+   {
+    "name": "depscan:exploitability:rule",
+    "value": "assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:presence",
+    "value": "likely"
+   },
+   {
+    "name": "depscan:exploitability:axis:reach",
+    "value": "not_assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:exposure",
+    "value": "not_assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:barrier",
+    "value": "not_assessed"
+   }
+  ],
+  "component_handles": [
+   "cmp-c1673e5ee5c2"
+  ]
+ },
+ {
+  "id": "dsf1:9d5c8b9e7521085bd4bf397733a00f2e0cc26d5244e11f8e3ece255a0edf0e10",
+  "category": "vulnerability",
+  "rule": "CVE-2026-68497",
+  "title": "CVE-2026-68497 affects pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.14.1?type=jar",
+  "severity": "high",
+  "coverage": {
+   "state": "assessed"
+  },
+  "producer": {
+   "name": "dep-scan",
+   "version": "7.0.0"
+  },
+  "cwes": [
+   400
+  ],
+  "components": [
+   "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.14.1?type=jar"
+  ],
+  "matched_by": "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.14.1?type=jar",
+  "purl_prefixes": [
+   "pkg:maven/com.fasterxml.jackson.core/jackson-databind"
+  ],
+  "match_via": [
+   "direct"
+  ],
+  "exploitability": {
+   "axes": {
+    "presence": "likely",
+    "reach": "not_assessed",
+    "exposure": "not_assessed",
+    "barrier": "not_assessed"
+   },
+   "grade": "moderate",
+   "rule": "assessed",
+   "unassessed": [
+    "reach",
+    "exposure",
+    "barrier"
+   ],
+   "sources": {
+    "presence": [
+     "vdb",
+     "cdxgen"
+    ]
+   }
+  },
+  "fix": {
+   "fixed_versions": [
+    "2.18.11",
+    "2.18.10"
+   ],
+   "recommendation": "Upgrade maven/com.fasterxml.jackson.core/jackson-databind from 2.14.1 to 2.18.11 to resolve 11 findings."
+  },
+  "references": [
+   {
+    "url": "https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-q4xh-88c3-wmh7",
+    "type": "advisory"
+   },
+   {
+    "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-68497",
+    "type": "advisory"
+   },
+   {
+    "url": "https://github.com/advisories/GHSA-q4xh-88c3-wmh7",
+    "type": "advisory"
+   }
+  ],
+  "properties": [
+   {
+    "name": "depscan:prioritized",
+    "value": "false"
+   },
+   {
+    "name": "depscan:usage_data",
+    "value": "false"
+   },
+   {
+    "name": "depscan:exploitability:grade",
+    "value": "moderate"
+   },
+   {
+    "name": "depscan:exploitability:rule",
+    "value": "assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:presence",
+    "value": "likely"
+   },
+   {
+    "name": "depscan:exploitability:axis:reach",
+    "value": "not_assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:exposure",
+    "value": "not_assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:barrier",
+    "value": "not_assessed"
+   }
+  ],
+  "component_handles": [
+   "cmp-c1673e5ee5c2"
+  ]
+ },
+ {
+  "id": "dsf1:93832c6397f239b469738bed690ab6851aca5f9d459b8dcd3dd75893b68183ff",
+  "category": "vulnerability",
+  "rule": "CVE-2026-59889",
+  "title": "CVE-2026-59889 affects pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.14.1?type=jar",
+  "severity": "medium",
+  "coverage": {
+   "state": "assessed"
+  },
+  "producer": {
+   "name": "dep-scan",
+   "version": "7.0.0"
+  },
+  "cwes": [
+   863
+  ],
+  "components": [
+   "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.14.1?type=jar"
+  ],
+  "matched_by": "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.14.1?type=jar",
+  "purl_prefixes": [
+   "pkg:maven/com.fasterxml.jackson.core/jackson-databind"
+  ],
+  "match_via": [
+   "direct"
+  ],
+  "exploitability": {
+   "axes": {
+    "presence": "likely",
+    "reach": "not_assessed",
+    "exposure": "not_assessed",
+    "barrier": "not_assessed"
+   },
+   "grade": "moderate",
+   "rule": "assessed",
+   "unassessed": [
+    "reach",
+    "exposure",
+    "barrier"
+   ],
+   "sources": {
+    "presence": [
+     "vdb",
+     "cdxgen"
+    ]
+   }
+  },
+  "fix": {
+   "fixed_versions": [
+    "2.18.11",
+    "2.18.9"
+   ],
+   "recommendation": "Upgrade maven/com.fasterxml.jackson.core/jackson-databind from 2.14.1 to 2.18.11 to resolve 11 findings."
+  },
+  "references": [
+   {
+    "url": "https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-5gvw-p9qm-jgwh",
+    "type": "advisory"
+   },
+   {
+    "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-59889",
+    "type": "advisory"
+   },
+   {
+    "url": "https://github.com/advisories/GHSA-5gvw-p9qm-jgwh",
+    "type": "advisory"
+   }
+  ],
+  "properties": [
+   {
+    "name": "depscan:prioritized",
+    "value": "false"
+   },
+   {
+    "name": "depscan:usage_data",
+    "value": "false"
+   },
+   {
+    "name": "depscan:exploitability:grade",
+    "value": "moderate"
+   },
+   {
+    "name": "depscan:exploitability:rule",
+    "value": "assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:presence",
+    "value": "likely"
+   },
+   {
+    "name": "depscan:exploitability:axis:reach",
+    "value": "not_assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:exposure",
+    "value": "not_assessed"
+   },
+   {
+    "name": "depscan:exploitability:axis:barrier",
+    "value": "not_assessed"
+   }
+  ],
+  "component_handles": [
+   "cmp-c1673e5ee5c2"
+  ]
+ }
+]

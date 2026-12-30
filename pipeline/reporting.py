@@ -163,6 +163,24 @@ def write_html(payload: dict, path: Path) -> Path:
     lim = "".join(f"<li>{e(x)}</li>" for x in payload.get("limitations", []))
     missing = "".join(f"<li>{e(x)}</li>" for x in payload.get("uncovered", []))
 
+    # 证据质量段（A2）：影响结论可信度的元事实（VDB 快照新鲜度 / Scorecard）
+    eq_rows = ""
+    for k, v in (payload.get("evidence_quality") or {}).items():
+        if not isinstance(v, dict):
+            continue
+        val, miss = v.get("value"), v.get("missing_reason") or ""
+        if k == "scorecard_low_checks" and isinstance(val, list):
+            shown = e("；".join(
+                f"{x.get('name')}({x.get('score')})" for x in val)) or \
+                "<span class='mut'>None</span>"
+        elif val is None:
+            shown = f"<span class='mut'>Unknown（{e(miss or '无证据')}）</span>"
+        else:
+            shown = e(str(val))
+        eq_rows += (f"<tr><td>{e(k)}</td><td>{shown}</td>"
+                    f"<td class='sm mut'>{e(str(v.get('source') or ''))}</td>"
+                    f"<td class='sm'>{e(str(v.get('confidence') or ''))}</td></tr>")
+
     doc = f"""<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8">
 <title>供应链风险评估报告 - {e(sw['name'])} {e(sw['version'])}</title><style>{css}</style></head>
 <body><div class="wrap">
@@ -201,7 +219,12 @@ def write_html(payload: dict, path: Path) -> Path:
 <div class="card"><table><tr><th>优先级</th><th>问题</th><th>严重度</th><th>建议</th><th>追溯</th></tr>
 {rec_rows or '<tr><td colspan=5 class=mut>无</td></tr>'}</table></div>
 
-<h2>7. 未覆盖项目与评估局限</h2>
+<h2>7. 证据质量与评估局限</h2>
+<div class="card"><table>
+<tr><th>证据质量项</th><th>值</th><th>来源</th><th>可信度</th></tr>
+{eq_rows or '<tr><td colspan=4 class=mut>无证据质量元数据</td></tr>'}</table>
+<div class="sm mut">证据质量说明漏洞库快照与评分数据的时点口径：VDB 快照过旧时，
+"未发现漏洞"仅覆盖快照时点已知的漏洞，不应误读为"组件干净"。</div></div>
 <div class="warn sm"><b>局限：</b><ul>{lim or '<li>无</li>'}</ul></div>
 <div class="warn sm"><b>未覆盖/证据不足：</b><ul>{missing or '<li>无</li>'}</ul></div>
 

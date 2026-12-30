@@ -32,15 +32,14 @@ class ClocAdapter(BaseAdapter):
             run.error = "cloc JSON 解析失败"
             return result
 
-        total = data.get("SUM") or {}
-        langs = {k: v.get("code") for k, v in data.items()
-                 if k not in ("SUM", "header") and isinstance(v, dict)}
-        code = total.get("code")
-        profile = f"{code or 0} 行代码 / {len(langs)} 种语言"
-        result.tool_version = str((data.get("header") or {}).get("cloc_version") or "native")
+        parsed = parse_cloc(data)
+        code = parsed["code"]
+        profile = parsed["profile"]
+        result.tool_version = parsed["version"]
         run.subject_keys = [sw.key]
         run.findings_count = 1
-        result.extras = {"code": code, "languages": langs, "summary": total}
+        result.extras = {"code": code, "languages": parsed["languages"],
+                         "summary": parsed["summary"]}
         result.findings.append(Finding(
             subject_key=sw.key,
             dimension=Dimension.SUPPLY_CHAIN.value,
@@ -56,3 +55,18 @@ class ClocAdapter(BaseAdapter):
         sw.metadata["code_profile"] = MetaValue(
             profile, "cloc (native)", now_iso(), Confidence.HIGH.value)
         return result
+
+
+def parse_cloc(data: dict) -> dict:
+    """cloc --json 输出纯解析（A3 契约测试入口）。"""
+    total = data.get("SUM") or {}
+    langs = {k: v.get("code") for k, v in data.items()
+             if k not in ("SUM", "header") and isinstance(v, dict)}
+    code = total.get("code")
+    return {
+        "code": code,
+        "languages": langs,
+        "summary": total,
+        "profile": f"{code or 0} 行代码 / {len(langs)} 种语言",
+        "version": str((data.get("header") or {}).get("cloc_version") or "native"),
+    }

@@ -10,9 +10,11 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import quote
@@ -30,9 +32,9 @@ class HttpCache:
         self.dir.mkdir(parents=True, exist_ok=True)
         self.ttl = ttl_seconds
 
-    def _path(self, url: str) -> Path:
+    def _path(self, url: str, prefix: str = "") -> Path:
         safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in url)[:180]
-        return self.dir / f"{safe}.json"
+        return self.dir / f"{prefix}{safe}.json"
 
     def get(self, url: str, headers: Optional[dict] = None,
             timeout: int = 30) -> tuple[Optional[Any], dict]:
@@ -59,6 +61,55 @@ class HttpCache:
                                     "ratelimit_remaining": rec["rl"]}
         return None, {"status": r.status_code, "cache": "miss",
                       "ratelimit_remaining": rec["rl"]}
+
+    def post_json(self, url: str, body: dict,
+                  timeout: int = 60) -> tuple[Optional[Any], dict]:
+        """POST JSON 并缓存响应（B1: OSV querybatch/query）。
+        缓存键 = url + 请求体 sha256（同请求体 24h 内不重发）。仅缓存 200。"""
+        raw = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+        key = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+        p = self._path(url, prefix=f"post_{key}_")
+        if p.exists():
+            rec = json.loads(p.read_text(encoding="utf-8"))
+            if time.time() - rec["ts"] < self.ttl:
+                return rec.get("payload"), {"status": rec["status"], "cache": "hit"}
+        try:
+            r = requests.post(url, data=raw.encode("utf-8"),
+                              headers={"User-Agent": UA,
+                                       "Content-Type": "application/json"},
+                              timeout=timeout)
+        except requests.RequestException as e:
+            return None, {"status": "network_error", "error": str(e), "cache": "miss"}
+        rec = {"ts": time.time(), "status": r.status_code}
+        if r.status_code == 200:
+            try:
+                rec["payload"] = r.json()
+            except ValueError:
+                rec["payload"] = None
+            p.write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
+            return rec["payload"], {"status": 200, "cache": "miss"}
+        return None, {"status": r.status_code, "cache": "miss"}
+
+    def head(self, url: str, timeout: int = 30) -> dict:
+        """HEAD 请求并缓存响应头要点（B3: repo1 POM Last-Modified = 发布时间）。
+        返回 {"status": int|str, "last_modified": str|None, "cache": hit|miss}。"""
+        p = self._path(url, prefix="head_")
+        if p.exists():
+            rec = json.loads(p.read_text(encoding="utf-8"))
+            if time.time() - rec["ts"] < self.ttl:
+                return {**rec, "cache": "hit"}
+        try:
+            r = requests.head(url, headers={"User-Agent": UA}, timeout=timeout,
+                              allow_redirects=True)
+        except requests.RequestException as e:
+            return {"status": "network_error", "last_modified": None,
+                    "error": str(e), "cache": "miss"}
+        rec = {"ts": time.time(), "status": r.status_code,
+               "last_modified": r.headers.get("last-modified"),
+               "content_length": r.headers.get("content-length")}
+        if r.status_code == 200:
+            p.write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
+        return {**rec, "cache": "miss"}
 
 
 class SourceClient:
@@ -221,40 +272,92 @@ class PyPIClient:
 
 
 class MavenCentralClient:
-    """Maven Central 检索 API（search.maven.org solrsearch）补全。
+    """Maven Central 元数据：repo1.maven.org 直查（B3：solrsearch 已退役）。
 
-    边界：该 API 仅提供坐标/发布时间/打包类型等**索引元数据**，
-    不提供 declared license / 描述 → 这些字段保持 Unknown，不编造。
+    退役原因（probe39 实测）：search.maven.org solrsearch 对连续请求限流
+    （5/8 network_error）；且仅提供索引元数据，无 license。repo1 直查：
+    - HEAD POM 的 Last-Modified = 该版本精确发布时间（与 solrsearch 旧值一致，
+      protobuf-java 4.0.0-rc-2 双源对齐验证）；
+    - GET POM 可解析 declared license / parent 等（B2 递归解析的数据基座）；
+    - 404 干净可判（组件坐标不存在）。
+    边界：描述、打包类型等字段 repo1 不直接提供 → 保持 Unknown，不编造。
     """
+
+    REPO1 = "https://repo1.maven.org/maven2"
 
     def __init__(self, cache: HttpCache):
         self.cache = cache
 
+    @staticmethod
+    def pom_url(group: str, artifact: str, version: str) -> str:
+        path = "/".join(group.split(".")) + f"/{artifact}/{version}/{artifact}-{version}.pom"
+        return f"{MavenCentralClient.REPO1}/{path}"
+
     def version_meta(self, group: str, artifact: str, version: str) -> dict[str, MetaValue]:
-        src = "maven-central-search"
-        q = f"g:{quote(group)}+AND+a:{quote(artifact)}+AND+v:{quote(version)}"
-        url = f"https://search.maven.org/solrsearch/select?q={q}&rows=1&wt=json"
-        # solrsearch 对连续请求限流（实测 5/8 network_error）：失败短退避重试一次
-        data, meta = self.cache.get(url)
-        if data is None and meta.get("status") == "network_error":
-            time.sleep(1.2)
-            data, meta = self.cache.get(url)
-        if not data or not (data.get("response") or {}).get("docs"):
-            return {"_error": self._mv(None, src, missing=f"no match / status={meta['status']}")}
-        doc = data["response"]["docs"][0]
-        ts = doc.get("timestamp")
-        published = (datetime.fromtimestamp(ts / 1000, tz=timezone.utc)
-                     .isoformat() if isinstance(ts, (int, float)) else None)
-        return {
-            "maven_last_published": self._mv(published, src),
-            "maven_packaging": self._mv(doc.get("p"), src),
+        src = "repo1.maven.org (HEAD+POM)"
+        url = self.pom_url(group, artifact, version)
+        # HEAD：Last-Modified = 发布时间（404 = 组件不存在，干净可判）
+        h = self.cache.head(url)
+        published: Optional[str] = None
+        if h.get("status") == 200 and h.get("last_modified"):
+            try:
+                published = parsedate_to_datetime(h["last_modified"]) \
+                    .astimezone(timezone.utc).isoformat()
+            except (TypeError, ValueError):
+                published = None
+        out = {
+            "maven_last_published": self._mv(published, src,
+                                             missing=None if published else
+                                             f"POM HEAD status={h.get('status')}"),
+            "maven_pom_url": self._mv(url, src),
         }
+        # GET POM：declared license（解析失败/无 license 节点 → Unknown，不编造）
+        pom_text, _ = self.cache.get(url)
+        licenses: Optional[list[str]] = None
+        if isinstance(pom_text, str) and pom_text:
+            licenses = parse_pom_licenses(pom_text)
+        out["maven_licenses"] = self._mv(
+            licenses, src,
+            missing=("POM 不可获取" if not isinstance(pom_text, str)
+                     else "POM 未声明 license" if licenses is None else ""))
+        return out
 
     @staticmethod
     def _mv(v, source, confidence=Confidence.MEDIUM.value, missing="not provided"):
         if v is None or v == "":
-            return MetaValue(None, source, confidence=Confidence.UNKNOWN.value, missing_reason=missing)
+            return MetaValue(None, source, confidence=Confidence.UNKNOWN.value,
+                             missing_reason=missing or "not provided")
         return MetaValue(v, source, now_iso(), confidence)
+
+
+def parse_pom_licenses(pom_text: str) -> Optional[list[str]]:
+    """POM 文本 -> license name 列表；无 <licenses> 节点返回 None。
+    命名空间无关解析（POM 可能带默认 xmlns）；解析失败回退正则。"""
+    import re
+    import xml.etree.ElementTree as ET
+
+    def strip_ns(tag: str) -> str:
+        return tag.rsplit("}", 1)[-1]
+
+    try:
+        root = ET.fromstring(pom_text.encode("utf-8"))
+        for el in root.iter():
+            if strip_ns(el.tag) == "licenses":
+                names = []
+                for lic in el:
+                    if strip_ns(lic.tag) != "license":
+                        continue
+                    for child in lic:
+                        if strip_ns(child.tag) == "name" and (child.text or "").strip():
+                            names.append(child.text.strip())
+                return names or None
+        return None
+    except ET.ParseError:
+        m = re.search(r"<licenses>(.*?)</licenses>", pom_text, re.S)
+        if not m:
+            return None
+        return [n.strip() for n in re.findall(r"<name>(.*?)</name>", m.group(1), re.S)
+                if n.strip()] or None
 
 
 class NpmClient:
@@ -275,6 +378,12 @@ class NpmClient:
         lic = v.get("license") or data.get("license")
         lic = lic.get("type") if isinstance(lic, dict) else lic
         repo = v.get("repository") if isinstance(v.get("repository"), dict) else {}
+        dist = v.get("dist") or {}
+        # B5 provenance：dist.attestations（npm publish --provenance 生成，
+        # 实测新版包有 url 指向 sigstore rekor）；旧包为 None（如实 Unknown）
+        att = dist.get("attestations") or {}
+        att_url = att.get("url") if isinstance(att, dict) else None
+        sigs = dist.get("signatures") or []
         return {
             "summary": self._mv(v.get("description"), src),
             "declared_license": self._mv(lic, src, Confidence.MEDIUM.value),
@@ -285,6 +394,10 @@ class NpmClient:
                                      if isinstance(m, dict)][:5] or None, src),
             "deprecated": self._mv(True if v.get("deprecated") else None, src,
                                    missing="not deprecated"),
+            "npm_attestations": self._mv(att_url, src,
+                                         missing="该版本未发布 provenance attestations"),
+            "npm_signatures": self._mv(len(sigs) if sigs else None, src,
+                                       missing="无 registry 签名记录"),
         }
 
     @staticmethod

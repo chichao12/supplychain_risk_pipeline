@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 chichao_12
+#
+# 镜像锁定清单（A1 可信度与可复现性）。
+#
+# 规则：
+# - 流水线所有 docker 执行一律以 name@digest 引用镜像（pipeline/images.py: image_ref()），
+#   :latest 浮动标签不再出现在任何执行路径；
+# - 镜像更新流程：docker pull 新版 → docker image inspect 取 RepoDigests[0] →
+#   更新本文件 digest 与 pinned_at → **先跑 scripts/test_contract.py（A3 契约测试）**，
+#   全绿后再进 E2E。禁止只改代码不改本文件；
+# - cloc 为服务器 native 工具（非容器），不在此清单（见 docs/tool_matrix.md 边界 #3）。
+#
+# digest 来源：2026-12-30 cve-lab `docker image inspect --format '{{index .RepoDigests 0}}'`
+# 实测（scripts/probe42_digest_vdb.sh 证据）。
+images:
+  depscan:
+    name: ghcr.io/owasp-dep-scan/depscan
+    tag: latest
+    digest: sha256:01d2a907d769e49f28e492839572873e54352287371f54d14ebd9a26d16d9e07
+    pinned_at: "2026-12-30"
+    used_by: cdxgen(依赖识别) / dep-scan(漏洞与许可证扫描)
+  ort:
+    name: ghcr.io/oss-review-toolkit/ort
+    tag: latest
+    digest: sha256:68a5ba91d30f06e8859d663c2c3838dea58015fd4df19cc047dadcec9ec271d2
+    pinned_at: "2026-12-30"
+    used_by: ort-analyzer(python 依赖识别) / ort-report(BOM 转换)
+  gitleaks:
+    name: zricethezav/gitleaks
+    tag: latest
+    digest: sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+    pinned_at: "2026-12-30"
+    used_by: gitleaks(敏感信息扫描)

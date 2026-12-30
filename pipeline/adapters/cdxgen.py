@@ -18,10 +18,11 @@ import json
 from pathlib import Path
 from typing import Any
 
+from ..images import image_ref
 from ..models import Confidence, Finding, FindingType, Dimension, Subject, now_iso
 from .base import AdapterContext, AdapterResult, BaseAdapter
 
-DEPSCAN_IMAGE = "ghcr.io/owasp-dep-scan/depscan:latest"
+DEPSCAN_IMAGE_KEY = "depscan"  # A1: 执行引用一律 image_ref(DEPSCAN_IMAGE_KEY) = name@digest
 
 # 支持的 cdxgen 目标类型 → 流水线生态标签 / 定版依据口径
 # （maven 无锁文件概念，版本由 cdxgen 解析 pom（含父 POM/属性/依赖管理）得出）
@@ -51,7 +52,7 @@ class CdxgenAdapter(BaseAdapter):
         raw_dir = ctx.run_paths.tool_raw_dir("cdxgen", "software")
         out = raw_dir / "bom.json"
         run = ctx.executor.docker_run(
-            DEPSCAN_IMAGE,
+            image_ref(DEPSCAN_IMAGE_KEY),
             ["/src", "-o", "/out/bom.json", "-t", self.target, "--no-banner"],
             ro_mounts={str(src): "/src"},
             rw_mounts={str(raw_dir): "/out"},
@@ -75,16 +76,11 @@ class CdxgenAdapter(BaseAdapter):
         # 版本探测（镜像内置 cdxgen 版本，实测 13.12.0）
         result.tool_version = _probe_version(ctx)
 
-        components = bom.get("components") or []
-        root = ((bom.get("metadata") or {}).get("component") or {})
-        ref2purl = {c.get("bom-ref"): (c.get("purl") or "") for c in components}
-        direct_refs = set()
-        for dep in bom.get("dependencies") or []:
-            if dep.get("ref") == root.get("bom-ref"):
-                direct_refs = set(dep.get("dependsOn") or [])
-        direct_purls = {ref2purl.get(r, "") for r in direct_refs} - {""}
+        parsed = parse_bom(bom)
+        direct_purls = parsed["direct_purls"]
+        root = parsed["root"]
 
-        for c in components:
+        for c in parsed["components"]:
             purl = c.get("purl") or ""
             if not purl:
                 continue  # 无 purl 的组件不做无据推断
@@ -125,6 +121,24 @@ class CdxgenAdapter(BaseAdapter):
         return result
 
 
+def parse_bom(bom: dict) -> dict:
+    """CycloneDX BOM 纯解析（A3 契约测试入口）：组件 / 直接依赖 purl / 根组件。
+
+    返回 {"components": [原始组件dict(有purl的)], "direct_purls": set,
+          "root": 根组件dict}。
+    """
+    components = [c for c in (bom.get("components") or [])
+                  if isinstance(c, dict) and (c.get("purl") or "").startswith("pkg:")]
+    root = ((bom.get("metadata") or {}).get("component") or {})
+    ref2purl = {c.get("bom-ref"): (c.get("purl") or "") for c in components}
+    direct_refs = set()
+    for dep in bom.get("dependencies") or []:
+        if isinstance(dep, dict) and dep.get("ref") == root.get("bom-ref"):
+            direct_refs = set(dep.get("dependsOn") or [])
+    direct_purls = {ref2purl.get(r, "") for r in direct_refs} - {""}
+    return {"components": components, "direct_purls": direct_purls, "root": root}
+
+
 def _purl_ecosystem(purl: str) -> str | None:
     """pkg:maven/g/a@v → maven；pkg:npm/x@1.0 → npm；解析失败返回 None。"""
     if not purl.startswith("pkg:"):
@@ -148,7 +162,7 @@ def _meta(source: str, version: str):
 def _probe_version(ctx: AdapterContext) -> str:
     """读取 cdxgen 版本（独立小容器，断网执行避免任何升级行为）。"""
     r = ctx.executor.docker_run(
-        DEPSCAN_IMAGE, ["--version"], entrypoint="cdxgen",
+        image_ref(DEPSCAN_IMAGE_KEY), ["--version"], entrypoint="cdxgen",
         network="none", timeout=120, env={"HOME": "/tmp"})
     out = (r.raw_output or "").strip()
     if out:

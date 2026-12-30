@@ -10,10 +10,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from ..images import image_ref
 from ..models import Confidence, Dimension, Finding, FindingType
 from .base import AdapterContext, AdapterResult, BaseAdapter
 
-GITLEAKS_IMAGE = "zricethezav/gitleaks:latest"
+GITLEAKS_IMAGE_KEY = "gitleaks"  # A1: 执行引用一律 image_ref(...) = name@digest
 
 
 class GitleaksAdapter(BaseAdapter):
@@ -25,7 +26,7 @@ class GitleaksAdapter(BaseAdapter):
         raw_dir = ctx.run_paths.tool_raw_dir("gitleaks", "software")
         report = raw_dir / "gitleaks.json"
         run = ctx.executor.docker_run(
-            GITLEAKS_IMAGE,
+            image_ref(GITLEAKS_IMAGE_KEY),
             ["dir", "/src", "--no-banner", "--report-format", "json",
              "--report-path", "/out/gitleaks.json", "--exit-code", "0",
              "--max-target-megabytes", "2048"],
@@ -51,30 +52,40 @@ class GitleaksAdapter(BaseAdapter):
         for it in items:
             if not isinstance(it, dict):
                 continue
-            result.findings.append(Finding(
-                subject_key=sw.key,
-                dimension=Dimension.TECHNICAL_SECURITY.value,
-                finding_type=FindingType.SECRET.value,
-                identifier=str(it.get("RuleID") or "unknown-rule"),
-                title=f"疑似敏感信息: {it.get('Description') or it.get('RuleID')}",
-                tool=self.name, tool_version=result.tool_version,
-                severity="high",
-                confidence=Confidence.LOW.value,  # 高熵/规则匹配，需人工确认
-                rationale="gitleaks 规则命中（含真实密钥的可能，存在误报）",
-                evidence_path=str(report),
-                evidence_locator=f"{it.get('File')}:{it.get('StartLine')}",
-                needs_review=True,
-                extra={"file": it.get("File"), "start_line": it.get("StartLine"),
-                       # Secret 值本身不写入任何报告（脱敏）
-                       "secret_redacted": "***"},
-            ))
+            result.findings.append(parse_gitleaks_item(it, sw.key, self.name,
+                                                       result.tool_version,
+                                                       str(report)))
         run.findings_count = len(result.findings)
         run.subject_keys = [sw.key]
         result.extras = {"report_path": str(report), "count": len(items)}
         return result
 
 
+def parse_gitleaks_item(it: dict, sw_key: str, tool: str, tool_version: str,
+                        report_path: str) -> Finding:
+    """单条 gitleaks 记录 -> Finding（A3 契约测试入口）。
+    脱敏红线：Secret 值本身绝不写入 Finding（只留规则与位置）。"""
+    return Finding(
+        subject_key=sw_key,
+        dimension=Dimension.TECHNICAL_SECURITY.value,
+        finding_type=FindingType.SECRET.value,
+        identifier=str(it.get("RuleID") or "unknown-rule"),
+        title=f"疑似敏感信息: {it.get('Description') or it.get('RuleID')}",
+        tool=tool, tool_version=tool_version,
+        severity="high",
+        confidence=Confidence.LOW.value,  # 高熵/规则匹配，需人工确认
+        rationale="gitleaks 规则命中（含真实密钥的可能，存在误报）",
+        evidence_path=report_path,
+        evidence_locator=f"{it.get('File')}:{it.get('StartLine')}",
+        needs_review=True,
+        extra={"file": it.get("File"), "start_line": it.get("StartLine"),
+               # Secret 值本身不写入任何报告（脱敏）
+               "secret_redacted": "***"},
+    )
+
+
 def _probe_version(ctx: AdapterContext) -> str:
-    r = ctx.executor.docker_run(GITLEAKS_IMAGE, ["version"], network="none", timeout=120)
+    r = ctx.executor.docker_run(image_ref(GITLEAKS_IMAGE_KEY), ["version"],
+                                network="none", timeout=120)
     out = (r.raw_output or "").strip()
     return out.splitlines()[0].strip()[:30] if out else "unknown"

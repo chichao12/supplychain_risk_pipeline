@@ -18,11 +18,15 @@ import json
 import re
 from pathlib import Path
 
+from ..images import image_ref
 from ..models import (Confidence, Dimension, Finding, FindingType, Severity,
                       severity_from)
 from .base import AdapterContext, AdapterResult, BaseAdapter
 
-ORT_IMAGE = "ghcr.io/oss-review-toolkit/ort:latest"
+ORT_IMAGE_KEY = "ort"  # A1: 执行引用一律 image_ref(ORT_IMAGE_KEY) = name@digest
+# 注：本适配器自 2026-12 起不再默认接线（B1：OSV API 直连替代 ORT advise，
+# 统一查询路径彻底消灭 ORT advise schema 漂移，见 TEST_REPORT 缺陷 #20 连环坑）。
+# 代码保留供对照与回退。
 
 _QUAL_SEV = {"CRITICAL", "HIGH", "MEDIUM", "LOW", "MODERATE", "NONE"}
 _SEV_NORM = {"MODERATE": "medium", "NONE": "info"}
@@ -80,7 +84,7 @@ class OrtAdviseAdapter(BaseAdapter):
         if stale.exists():
             stale.unlink()
         run = ctx.executor.docker_run(
-            ORT_IMAGE,
+            image_ref(ORT_IMAGE_KEY),
             ["advise", "-i", "/in/analyzer-result.json", "-o", "/out",
              "-f", "JSON", "--advisors", "OSV"],
             ro_mounts={self.analyzer_result_path: "/in/analyzer-result.json"},

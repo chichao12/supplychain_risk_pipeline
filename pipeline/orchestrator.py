@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 from datetime import datetime, timedelta, timezone
@@ -13,14 +14,18 @@ from typing import Any, Optional
 import yaml
 
 from .compliance import Features, evaluate_rules, recommend, score_subject
+from .evidence import evidence_quality_view, vdb_freshness
 from .gh import HttpCache, SourceClient
+from .images import assert_usable, image_ref
 from .manifests import (detect_ecosystems, read_package_json,
                         read_poetry_lock, read_pom_xml, read_pyproject_toml)
+from .maven_resolver import MavenResolver
 from .models import (Finding, FindingType, MetaValue, SEVERITY_ORDER,
                      Subject, now_iso)
 from .reporting import write_html, write_json
 from .state import RunState
 from .staticdeps import extract_setup_cfg, extract_setup_py_deps
+from .supplychain import ScorecardClient, npm_downloads_meta
 
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent.parent / "config" / "rules.yaml"
 
@@ -34,13 +39,15 @@ def parse_repo_url(url: str) -> tuple[str, str]:
 
 class Orchestrator:
     def __init__(self, state: RunState, github_token: Optional[str] = None,
-                 rules_path: Optional[str] = None, skip_scan: bool = False):
+                 rules_path: Optional[str] = None, skip_scan: bool = False,
+                 skip_image_lock: bool = False):
         self.st = state
         self.rules_path = rules_path
         self.skip_scan = skip_scan
+        self.skip_image_lock = skip_image_lock
         self.cache = HttpCache(state.paths.cache)
         self.gh = SourceClient(self.cache, token=github_token or
-                               __import__("os").environ.get("GITHUB_TOKEN"))
+                               os.environ.get("GITHUB_TOKEN"))
         self.executor = None  # 延迟构建（阶段4/6）
 
     # ---------- 构造 ----------
@@ -50,19 +57,44 @@ class Orchestrator:
         run_id = args.run_id or f"{name}-{args.version}-{now_iso()[:16].replace(':', '')}"
         run_dir = Path(args.out) / run_id
         st = RunState(run_dir, inputs={"repo_url": args.repo, "owner": owner,
-                                       "repo": name, "version": args.version})
+                                       "repo": name, "version": args.version,
+                                       "skip_image_lock": bool(
+                                           getattr(args, "skip_image_lock", False))})
         return cls(st, github_token=args.github_token,
-                   rules_path=args.config, skip_scan=args.skip_scan)
+                   rules_path=args.config, skip_scan=args.skip_scan,
+                   skip_image_lock=bool(getattr(args, "skip_image_lock", False)))
 
     @classmethod
-    def resume(cls, run_dir: Path) -> "Orchestrator":
+    def resume(cls, run_dir: Path, skip_scan: bool = False,
+               skip_image_lock: bool = False) -> "Orchestrator":
         st = RunState.load(run_dir)
-        return cls(st, rules_path=st.data.get("inputs", {}).get("rules_path"),
-                   skip_scan=bool(st.data.get("inputs", {}).get("skip_scan")))
+        inp = st.data.get("inputs", {})
+        return cls(st, rules_path=inp.get("rules_path"),
+                   skip_scan=skip_scan or bool(inp.get("skip_scan")),
+                   skip_image_lock=skip_image_lock or bool(
+                       inp.get("skip_image_lock")))
 
     # ---------- 主流程 ----------
     def run(self) -> int:
         st = self.st
+        # ---- A1 镜像锁定预检（fail-closed）：缺镜像/digest 漂移 → 拒绝运行 ----
+        if self.skip_image_lock:
+            st.data["image_lock"] = {"verified": False,
+                                     "skipped": "显式豁免 --skip-image-lock"}
+            st.log("preflight_image_lock", "镜像锁定预检被显式跳过（--skip-image-lock）")
+        else:
+            try:
+                assert_usable()
+                st.data["image_lock"] = {"verified": True, "skipped": None}
+                st.log("preflight_image_lock", "镜像锁定预检通过（config/images.lock 全部一致）")
+            except RuntimeError as e:
+                st.data["image_lock"] = {"verified": False,
+                                         "error": str(e)[:2000]}
+                st.log("preflight_image_lock", "预检失败，拒绝运行:\n" + str(e))
+                st.save()
+                return 2
+            st.save()
+
         steps = [
             ("s01_identify", self.s01_identify),
             ("s02_software_metadata", self.s02_software_metadata),
@@ -135,10 +167,18 @@ class Orchestrator:
         fields["contributors"] = self.gh.contributors(owner, name)
         fields["security_policy"] = self.gh.has_security_policy(owner, name)
         fields["languages"] = self.gh.languages(owner, name)
+        # A2：VDB 快照新鲜度显性化（本地事实 + 上游 release 对比）
+        fields.update(vdb_freshness(self.st.paths.cache))
+        # B4：OpenSSF Scorecard 项目级评分（独立服务，不占 GitHub 配额）
+        fields.update(ScorecardClient(self.cache).project(owner, name))
         sw.metadata.update(fields)
         self._write_subject(sw, "software.json")
+        vdb_cur = fields.get("vdb_is_current")
+        sc = fields.get("scorecard_score")
         st.log("s02_software_metadata", f"元数据字段: {len(fields)} 个"
-               f"（Unknown: {sum(1 for v in fields.values() if v.value is None)}）")
+               f"（Unknown: {sum(1 for v in fields.values() if v.value is None)}）"
+               f"；VDB 快照当前={'是' if (vdb_cur and vdb_cur.value) else '否/未知'}"
+               f"；Scorecard={sc.value if sc and sc.value is not None else '无证据'}")
         return [st.paths.normalized / "software.json"]
 
     def _write_empty_scan_outputs(self) -> None:
@@ -236,11 +276,78 @@ class Orchestrator:
                 raise PipelineError(f"cdxgen(maven) 失败: {r.run.error}")
             summary["tools"]["cdxgen-maven"] = r.extras
             out.append(Path(r.extras["bom_path"]))
+            direct_maven = list(r.extras.get("direct_purls") or [])
+            # cdxgen maven 静态模式的 BOM dependencies 为空图（实测），无法据此
+            # 判直接依赖 → 回退：components 全集即直接依赖（pom.xml 顶层口径）
+            if not direct_maven:
+                direct_maven = sorted({s.purl for s in r.packages.values()
+                                       if str(s.purl).startswith("pkg:maven/")})
+            st.log("s04_dependencies",
+                   f"cdxgen(maven): {r.extras.get('total_components')} 组件 / "
+                   f"直接 {len(direct_maven)}")
+
+            # ---- B2：Maven 传递闭包（repo1 POM 纯元数据递归，不执行构建） ----
+            from .models import Confidence as _Conf
+            mv_out = MavenResolver(self.cache).resolve_roots(direct_maven)
+            existing_purls = {s.purl for s in r.packages.values()}
+            added = 0
+            for n in mv_out.nodes:
+                if n.purl in existing_purls:
+                    continue
+                subj = Subject(kind="component", name=n.artifact,
+                               version=n.version, purl=n.purl,
+                               ecosystem="maven",
+                               declared_version_basis=
+                               "transitive-closure(repo1-pom-metadata)",
+                               dep_type="runtime")
+                subj.metadata["identified_by"] = MetaValue(
+                    True, "maven-resolver (repo1 POM 元数据递归，未执行构建)",
+                    now_iso(), _Conf.MEDIUM.value)
+                if n.licenses:
+                    subj.metadata["declared_license"] = MetaValue(
+                        ", ".join(n.licenses), "repo1.maven.org (POM <licenses>)",
+                        now_iso(), _Conf.MEDIUM.value)
+                r.packages.setdefault(subj.key, subj)
+                added += 1
+            # BOM 合并：解析出的传递组件以 CycloneDX 条目追加（依赖图不重写——
+            # dep-scan --target-kind bom 只扫 components 列表）
+            merged_path = self._merge_maven_bom(r.extras["bom_path"],
+                                                [n for n in mv_out.nodes
+                                                 if n.purl not in existing_purls])
+            if merged_path:
+                r.extras["bom_path"] = str(merged_path)
+                summary["tools"]["cdxgen-maven"]["bom_path"] = str(merged_path)
+                out.append(merged_path)
+            mv_run = {
+                "tool": "maven-resolver",
+                "version": "repo1-pom-metadata",
+                "status": "ok" if mv_out.nodes else ("empty" if not mv_out.errors
+                                                     else "failed"),
+                "error": "; ".join(mv_out.errors)[:800] or None,
+                "raw_output": None,
+                "findings_count": 0,
+                "subject_keys": [],
+                "stats": mv_out.stats,
+                "conflicts": mv_out.conflicts[:20],
+                "skipped": mv_out.skipped[:20],
+                "relocations": mv_out.relocations[:10],
+            }
+            identify_runs.append(mv_run)
+            summary["tools"]["maven-resolver"] = {
+                "roots": len(direct_maven),
+                "added_components": added,
+                "resolved_total": len(mv_out.nodes),
+                "conflicts": len(mv_out.conflicts),
+                "skipped": len(mv_out.skipped),
+                "stats": mv_out.stats,
+            }
             self._dump_subjects(r.packages, "components_maven.json")
             out.append(st.paths.normalized / "components_maven.json")
             st.log("s04_dependencies",
-                   f"cdxgen(maven): {r.extras.get('total_components')} 组件 / "
-                   f"直接 {len(r.extras.get('direct_purls') or [])}")
+                   f"maven-resolver: 解析 {len(mv_out.nodes)} 节点，"
+                   f"新增传递组件 {added}，冲突 {len(mv_out.conflicts)}，"
+                   f"跳过登记 {len(mv_out.skipped)}"
+                   + (f"；错误 {len(mv_out.errors)}" if mv_out.errors else ""))
         if "python" in ecosystems:
             r = OrtAnalyzerAdapter().execute(ctx)
             identify_runs.append(r.run.to_dict())
@@ -259,6 +366,31 @@ class Orchestrator:
             json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
         out.append(st.paths.normalized / "deps_summary.json")
         st.artifact("deps_summary", str(st.paths.normalized / "deps_summary.json"))
+        return out
+
+    def _merge_maven_bom(self, bom_path: str, new_nodes: list) -> Optional[Path]:
+        """把 maven-resolver 的传递组件追加进 cdxgen BOM（CycloneDX 条目），
+        写 normalized/bom.maven.merged.json。依赖图 dependsOn 不重写：
+        dep-scan --target-kind bom 只消费 components 列表。"""
+        try:
+            bom = json.loads(Path(bom_path).read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            return None
+        if not isinstance(bom, dict):
+            return None
+        existing = {c.get("purl") for c in (bom.get("components") or [])
+                    if isinstance(c, dict)}
+        added = [{"type": "library", "name": n.artifact, "version": n.version,
+                  "purl": n.purl,
+                  "comment": "transitive-closure(repo1-pom-metadata)"}
+                 for n in new_nodes if n.purl not in existing]
+        if not added:
+            return None
+        merged = dict(bom)
+        merged["components"] = list(bom.get("components") or []) + added
+        out = self.st.paths.normalized / "bom.maven.merged.json"
+        out.write_text(json.dumps(merged, ensure_ascii=False, indent=2),
+                       encoding="utf-8")
         return out
 
     # ---------- 阶段 5：组件补全与分类 ----------
@@ -358,6 +490,8 @@ class Orchestrator:
             try:
                 if s.ecosystem == "npm":
                     meta = NpmClient(self.cache).version_meta(s.name, s.version)
+                    # B6：npm 近一周下载量（同一次补全内完成）
+                    meta.update(npm_downloads_meta(s.name, self.cache))
                 elif s.ecosystem == "pypi":
                     meta = PyPIClient(self.cache).version_meta(s.name, s.version)
                 elif s.ecosystem == "maven" and s.purl.startswith("pkg:maven/"):
@@ -380,7 +514,7 @@ class Orchestrator:
     # ---------- 阶段 6：多维度扫描 ----------
     def s06_scan(self) -> list[Path]:
         from .adapters import (AdapterContext, ClocAdapter, DepscanAdapter,
-                               GitleaksAdapter, OrtAdviseAdapter)
+                               GitleaksAdapter, OsvAdapter)
         from .runner import ToolExecutor
 
         st = self.st
@@ -430,15 +564,18 @@ class Orchestrator:
         self._write_subject(sw, "software.json")
         st.log("s06_scan", f"cloc: status={r.run.status}")
 
-        # 6.5 ORT advise（python 生态第二漏洞来源，用于跨工具去重演示）
-        for tinfo in (summary.get("tools") or {}).values():
-            arp = tinfo.get("analyzer_result_path")
-            if arp:
-                r = OrtAdviseAdapter(analyzer_result_path=arp).execute(ctx)
-                scan_runs.append(r.run.to_dict())
-                findings += r.findings
-                st.log("s06_scan",
-                       f"ort-advise: status={r.run.status} findings={len(r.findings)}")
+        # 6.5 OSV API 直连（B1：全生态第二漏洞来源，替代 ORT advise——
+        # 统一查询路径彻底消灭 ORT advise schema 漂移，见 TEST_REPORT 缺陷 #20）。
+        # 与 dep-scan（VDB 本地快照）构成双源，s07 按编号/别名并查集合并。
+        all_purls = sorted({s.purl for s in raw.values()
+                            if str(s.purl).startswith("pkg:")})
+        r = OsvAdapter(all_purls).execute(ctx)
+        scan_runs.append(r.run.to_dict())
+        findings += r.findings
+        st.log("s06_scan",
+               f"osv: status={r.run.status} 查询={len(all_purls)} purl / "
+               f"命中组件={r.extras.get('components_with_hits')} "
+               f"findings={len(r.findings)} err={r.run.error}")
 
         st.data["tool_runs_scan"] = scan_runs
         (norm / "findings_raw.json").write_text(
@@ -462,7 +599,7 @@ class Orchestrator:
             if stale_bom.exists():
                 stale_bom.unlink()
             run = ctx.executor.docker_run(
-                "ghcr.io/oss-review-toolkit/ort:latest",
+                image_ref("ort"),   # A1: name@digest，禁止浮动标签
                 ["report", "-i", "/in/analyzer-result.json", "-o", "/out",
                  "-f", "CycloneDX"],
                 ro_mounts={arp: "/in/analyzer-result.json"},
@@ -886,13 +1023,31 @@ class Orchestrator:
                 "action": "相关维度按证据不足处理；修复后可断点续跑",
                 "trace": str(t.get("error") or "")[:120]})
 
+        # 生态口径（s04 summary）：maven 传递闭包已由 B2 解析器补全时，
+        # "传递依赖仅登记"的旧限制表述需相应收窄
+        deps_summary = {}
+        dsp = norm / "deps_summary.json"
+        if dsp.exists():
+            try:
+                deps_summary = json.loads(dsp.read_text(encoding="utf-8"))
+            except ValueError:
+                deps_summary = {}
+        maven_resolved = bool((deps_summary.get("tools") or {}).get("maven-resolver"))
+        transitive_note = (
+            f"传递依赖 {comp_doc.get('transitive_count')} 个：maven 生态经 repo1 POM "
+            f"元数据递归补全闭包与声明 license（未执行构建，nearest-wins）；"
+            f"registry 发布时间等元数据仍仅直接依赖补全"
+            if maven_resolved else
+            f"传递依赖 {comp_doc.get('transitive_count')} 个仅登记并参与漏洞扫描，"
+            f"不做 registry 元数据补全")
         limitations = [
             "组件级深度扫描未执行（仅抽样标注，最多 5 个直接依赖）",
             "SAST / 配置核查类规则（T-SAST-*、T-MISCONFIG）未接入对应工具 → UNKNOWN 而非 PASS",
             "版权声明检测（L-COPYRIGHT-PRESENT）无工具覆盖 → UNKNOWN",
             "gitleaks 仅扫描当前源码树，不含 git 历史",
-            f"传递依赖 {comp_doc.get('transitive_count')} 个仅登记并参与漏洞扫描，"
-            f"不做 registry 元数据补全",
+            transitive_note,
+            "漏洞情报为双源合并：dep-scan VDB（本地快照，新鲜度见证据质量段）"
+            "+ OSV API（在线查询，仅发送包名+版本元数据）",
         ] + [f"工具异常: {t['tool']} ({t['status']})" for t in failed_tools]
         uncovered = [f"{rid}: 证据不足（相关工具未产出/失败）" for rid in unknown_rules]
 
@@ -906,6 +1061,8 @@ class Orchestrator:
             "recommendation": compliance["recommendation"],
             "limitations": limitations,
             "uncovered": uncovered,
+            # A2：证据质量段（VDB 快照新鲜度 / Scorecard 等影响结论可信度的元事实）
+            "evidence_quality": evidence_quality_view(sw.metadata),
             "run_info": {
                 "policy_name": str((self._rules_cfg().get("policy") or {}).get("name")),
                 "generated_at": now_iso(),

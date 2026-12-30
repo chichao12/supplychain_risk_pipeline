@@ -1,0 +1,54 @@
+{
+ "header": {
+  "cloc_url": "github.com/AlDanial/cloc",
+  "cloc_version": "1.90",
+  "elapsed_seconds": 0.807798147201538,
+  "n_files": 257,
+  "n_lines": 48881,
+  "files_per_second": 318.14878616685,
+  "lines_per_second": 60511.4039557269,
+  "report_file": "/opt/scrp/runs/e2e-maven/raw/cloc.software/cloc.json"
+ },
+ "Java": {
+  "nFiles": 226,
+  "blank": 4739,
+  "comment": 9947,
+  "code": 31011
+ },
+ "Markdown": {
+  "nFiles": 13,
+  "blank": 541,
+  "comment": 0,
+  "code": 1200
+ },
+ "Maven": {
+  "nFiles": 5,
+  "blank": 46,
+  "comment": 67,
+  "code": 705
+ },
+ "XML": {
+  "nFiles": 5,
+  "blank": 3,
+  "comment": 0,
+  "code": 353
+ },
+ "YAML": {
+  "nFiles": 6,
+  "blank": 21,
+  "comment": 13,
+  "code": 131
+ },
+ "Protocol Buffers": {
+  "nFiles": 2,
+  "blank": 17,
+  "comment": 33,
+  "code": 54
+ },
+ "SUM": {
+  "blank": 5367,
+  "comment": 10060,
+  "code": 33454,
+  "nFiles": 257
+ }
+}

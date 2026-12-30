@@ -14,12 +14,13 @@ import re
 from pathlib import Path
 from typing import Any
 
+from ..images import image_ref
 from ..models import (Confidence, Dimension, Finding, FindingType, Severity,
                       severity_from)
 from ..models import MetaValue, now_iso
 from .base import AdapterContext, AdapterResult, BaseAdapter
 
-DEPSCAN_IMAGE = "ghcr.io/owasp-dep-scan/depscan:latest"
+DEPSCAN_IMAGE_KEY = "depscan"  # A1: 执行引用一律 image_ref(...) = name@digest
 
 
 class DepscanAdapter(BaseAdapter):
@@ -49,7 +50,7 @@ class DepscanAdapter(BaseAdapter):
             # （tmpfs≈内存一半，解压 1.8G 必 ENOSPC，E2E 首跑实测）。
             mounts_rw[self.vdb_dir] = "/tmp/.local/share/vdb"
         run = ctx.executor.docker_run(
-            DEPSCAN_IMAGE,
+            image_ref(DEPSCAN_IMAGE_KEY),
             ["depscan", "scan", "/in/bom.json", "--target-kind", "bom",
              "--no-banner", "--format", "json",
              "--vdb-flavor", self.vdb_flavor]
@@ -211,7 +212,7 @@ def _probe_version(ctx: AdapterContext, raw_dir: Path) -> str:
         if isinstance(d, dict) and d.get("depscanVersion"):
             return str(d["depscanVersion"])
     r = ctx.executor.docker_run(
-        DEPSCAN_IMAGE, ["depscan", "version"], entrypoint=None,
+        image_ref(DEPSCAN_IMAGE_KEY), ["depscan", "version"], entrypoint=None,
         network="none", timeout=120, env={"HOME": "/tmp"})
     out = (r.raw_output or "").strip()
     if out:

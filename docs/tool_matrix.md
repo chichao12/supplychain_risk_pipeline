@@ -7,9 +7,13 @@
 
 | 工具 | 版本(实测) | 许可证 | 在流水线中的角色 | 实测状态 |
 |---|---|---|---|---|
-| OSS Review Toolkit (ORT) | 102.0.0 (ghcr.io/oss-review-toolkit/ort) | Apache-2.0 | 依赖识别(Poetry)、漏洞咨询(OSV)、许可证/版权扫描(内置ScanCode)、SBOM/报告生成 | ✅ Poetry 分析成功；NPM 见边界#1；102 配置重构见边界#3b |
+| OSS Review Toolkit (ORT) | 102.0.0 (ghcr.io/oss-review-toolkit/ort) | Apache-2.0 | 依赖识别(Poetry)、许可证/版权扫描(内置ScanCode)、SBOM/报告生成。~~漏洞咨询(advise/OSV)~~ 已退役：OSV API 直连替代（代码保留不接线，见边界 #10） | ✅ Poetry 分析成功；NPM 见边界#1；102 配置重构见边界#3b |
 | OWASP dep-scan | v7 (ghcr.io/owasp-dep-scan/depscan) | MIT | BOM 级漏洞分析（VDB：OSV/GHSA/CISA KEV/EPSS）、许可证合规 profile、可达性 | ✅ app-only VDB（2.1G）就绪；扫描结果见边界 #6 与 probe19 |
-| cdxgen (dep-scan 内置) | 13.12.0 | Apache-2.0 | JS 锁文件静态解析 → CycloneDX BOM | ✅ mocha 1709 组件/4.6s/只读挂载 |
+| cdxgen (dep-scan 内置) | 13.12.0 | Apache-2.0 | JS 锁文件 + Maven pom.xml 静态解析 → CycloneDX BOM（maven 遮蔽 mvn/gradle，见边界 #9） | ✅ mocha 1709 组件/4.6s/只读挂载；gson 8 组件（BOM 依赖图为空，见边界 #11） |
+| OSV.dev API | v1 (api.osv.dev, HTTP 直连) | CC-BY-4.0 (数据) | 漏洞第二源：querybatch 批量命中 + 逐 purl 详情（CVSS_V3/V4、aliases、修复版本）；替代 ORT advise | ✅ gson E2E：8 purl 查询命中 3 组件，双源合并 `tools=[dep-scan, osv]`；见边界 #10 |
+| Maven Central repo1 | repo1.maven.org（静态文件服务） | — | Maven 注册表元数据：POM 下载（license/依赖闭包）+ HEAD `Last-Modified`（发布时间）；**solrsearch 索引已退役**（限流，见边界 #9） | ✅ gson E2E registry 补全 8/8；传递闭包解析器（`maven_resolver`）基于 repo1 POM 递归，见边界 #11 |
+| OpenSSF Scorecard API | v4 (api.securityscorecards.dev, HTTP) | Apache-2.0 | 仓库级供应链健康检查（总分 0-10 + 低分检查项）进报告"证据质量"段 | ✅ gson/mocha E2E 采集成功；见边界 #12 |
+| npm registry / downloads API | registry.npmjs.org + api.npmjs.org | — | npm 组件元数据（含 `dist.attestations` provenance）+ 近一周下载量 | ✅ mocha E2E 补全含 attestations/downloads 字段；见边界 #12 |
 | ScanCode.io | 待实测安装 | Apache-2.0 (+CC-BY-4.0 数据) | 目标源码许可证/版权/包检测；find_vulnerabilities 管道 | ⏳ 探测中 |
 | gitleaks | 8.30.1 (ghcr.io/gitleaks/gitleaks) | MIT | 敏感信息/硬编码凭据检测 | ✅ 可运行 |
 | cloc | 1.90 (apt, Perl) | GPL-2.0+ | 代码画像（文件数/代码行/语言占比） | ✅ 可运行 |
@@ -161,23 +165,90 @@
   `block_paths=["/opt/maven", "/opt/gradle"]`（runner 以空 tmpfs ro
   遮蔽）——把"资源限制的副作用挡住了 mvn"（巧合安全）升级为
   **确定性设计保证**。C 与 E2E 产物逐组件一致，修复不改变行为。
-- **登记的残留边界**：静态解析拿不到传递依赖 → maven 生态漏洞扫描
-  覆盖为直接依赖全集（不含深传递链）；`maven-pom-resolved` 的版本
-  由 cdxgen 解析 pom（父 POM/属性单层展开）得出，registry 侧仅
+- **登记的残留边界**（优化轮已收敛两项，历史事实保留）：静态解析的 BOM
+  依赖图为空（`direct_purls=[]`）——优化轮 s04 以 BOM 组件全集作
+  resolver roots，**传递闭包由 `maven_resolver` 以 repo1 POM 递归补齐**
+  （见边界 #11），"仅直接依赖"的覆盖缺口已消除；~~registry 侧仅
   solrsearch 索引元数据（时间戳/打包类型），license 不可得（Unknown）；
   solrsearch 对连续请求限流（gson 二跑 8 发 3 个 `network_error`，
-  1.2s 退避重试救回 2 个 → 5/8 命中），未命中如实记 Unknown 附原因。
+  1.2s 退避重试救回 2 个 → 5/8 命中）~~——**solrsearch 已退役**（B3），
+  改为 repo1.maven.org 直查：POM `<licenses>` 得 license、HEAD
+  `Last-Modified` 得发布时间，gson E2E 补全 **8/8**（描述/打包类型等
+  repo1 不直接提供的字段仍如实 Unknown，不编造）。
+
+### 边界 #10：OSV API 直连替代 ORT advise（B1，已实测）
+- **动机**：ORT advise 是漏洞数据链路中最重的一环（拉起 ORT 容器 +
+  OSV 批量查询 + 102 版 schema 漂移，见边界 #8 四层缺陷）；且
+  dep-scan VDB（app-only）与 OSV 线上数据存在快照时差——双源交叉
+  才能把"新公告"补进结果。
+- **实现**：`adapters/osv.py`——① `/v1/querybatch` 分片（≤1000 purl/请求）
+  拿命中组件 → vuln id 列表；② 命中组件逐个 `/v1/query` 取详情并落盘
+  `raw/osv.software/details/{purl}.json`（证据留存）；③ 解析出
+  CVSS_V3/V4、aliases、修复版本，经统一 Finding 进 s07 与 dep-scan
+  交集去重。
+- **实测**（优化版 gson E2E，2026-12-30）：47 purl 查询（直接 8 + 传递 39）、
+  命中 8 组件、34 条发现；与 dep-scan 34 条并轨去重（69 原始发现）。
+  poetry 生态 62 purl 命中 13 组件 141 条——与旧 ORT advise 的 141 条
+  完全一致（**数据等效性交叉验证**）；mocha 1709 purl 命中 125 组件
+  378 条（大规模分片实测）——**双源合并实证生效**。
+- **不冒算语义**：CVSS_V3 用本地规范算法（含 Roundup）；仅 CVSS_V4
+  的记录不冒算 → severity=Unknown + needs_review；OSV 记录不含 KEV
+  → `extra["kev"]=None` 不编造（KEV 引入须另接 CISA feed，评分设计
+  文档已登记为未决项）。
+
+### 边界 #11：cdxgen maven BOM 依赖图为空 + purl qualifier（B2 前置缺陷，#25/#26）
+- **实测事实**：静态解析（遮蔽 mvn）产出的 BOM `dependencies` 为**空数组**——
+  cdxgen 的 maven 依赖图只有构建模式能生成；fixture（真实产物采样）
+  8 组件 purl 全部带 `?type=jar` qualifier，root（`gson-parent?type=pom`）
+  不在 components 里。
+- **两个直接后果**：① `direct_purls` 恒空 → 旧逻辑 resolver 空转 0 节点；
+  ② roots 正则 `@(.+)$` 把 qualifier 吃进版本号 → repo1 POM 404。
+- **修复**：① s04 对 maven 回退用 BOM 组件全集作 roots（静态口径下
+  全集即 pom.xml 顶层直接依赖）；② 正则改 `@([^?]+)` 剥离 qualifier。
+- **传递闭包解析器（B2）**：`pipeline/maven_resolver.py` 以 repo1 POM
+  纯元数据递归（**不执行任何构建**）：parent 链 + properties 插值 +
+  dependencyManagement 合并（BOM import 支持）+ nearest-wins BFS +
+  exclusions 累积 + relocation 跟随（≤4 跳）；上限 500 节点/深度 20；
+  命名空间无关解析，profiles 不解析（跳过项如实登记）。产物标注
+  `basis=transitive-closure(repo1-pom-metadata)`。
+- **实证**（优化版 gson E2E 三连，2026-12-30）：resolver roots 8 /
+  poms_loaded 61 / **resolved 39 节点** / conflicts 17 / skipped 72 →
+  `components_maven` **47 条**（8 直接 + 39 传递）；s05 registry **47/47
+  成功**（含传递组件 POM license 补齐 22 个有值）；漏洞扫描覆盖从 8 直接
+  组件扩展到 直接+传递 全集（OSV 47 purl / dep-scan 34 条均作用于
+  合并后 BOM）。三缺陷修复链 #25/#26（BOM 空图回退 + qualifier 剥离）
+  见 TEST_REPORT。
+
+### 边界 #12：仓库级供应链元数据三源 + VDB 快照新鲜度（B4/B5/B6/A2）
+- **OpenSSF Scorecard（B4）**：`GET api.securityscorecards.dev/projects/
+  github.com/{owner}/{repo}` → 总分 + `checks[]`（取低分项 ≤4 记入
+  `scorecard_low_checks`）；API 不可达时记 Unknown 附原因，不编造。
+  数据进 s02 软件元数据与报告"证据质量"段。
+- **npm downloads（B6）**：`GET api.npmjs.org/downloads/point/last-week/
+  {pkg}`（scoped 包 `/` 编码为 `%2F`，`@` 保持原样）；404=包不存在（干净可判），
+  其余失败 Unknown 附原因。
+- **npm provenance（B5）**：registry `dist.attestations` 字段（npm publish
+  `--provenance` 生成）——有则记证明 URL + 状态，无则 Unknown
+  （"未发布 provenance"与"无法查询"分开表述）。
+- **VDB 快照新鲜度（A2）**：`evidence.py` 读 `vdb.meta`（本地创建时间/
+  CVE 计数/schema 版本）+ GitHub `AppThreat/vulnerability-db` latest
+  release（上游发布时间），派生 `vdb_age_days` 与 `vdb_is_current`
+  （本地 ≥ 上游）；进 s02 与报告"证据质量"段——**VDB 过期时"未发现
+  漏洞"仅覆盖快照时点**，报告明示。
+- **镜像 digest 锁定（A1）**：`config/images.lock` 登记 name@sha256，
+  `pipeline/images.py` 统一解析；执行点全部走 `image_ref()`，`:latest`
+  字面量有契约测试红线（test_contract 扫描 adapters 源码）。
 
 ## 3. 生态 → 工具映射（流水线采用）
 
 | 阶段 | Python (poetry.lock / Pipfile.lock) | JavaScript (package-lock.json / yarn.lock) | Maven (pom.xml) |
 |---|---|---|---|
-| 依赖识别+元数据 | ORT analyze (Poetry) | cdxgen -t npm（静态） | cdxgen -t maven（遮蔽 mvn/gradle，静态 pom 解析） |
-| 漏洞分析 | ORT advise (OSV) + dep-scan(VDB, KEV/EPSS) + ScanCode.io find_vulnerabilities(OSV) | 同左（BOM 由 cdxgen/ORT 产出） | 同左（BOM 由 cdxgen 产出，覆盖直接依赖全集） |
-| 许可证/版权扫描 | ORT scanner (ScanCode) + ScanCode.io | ORT scanner 或 ScanCode.io（对直接依赖包源码抽样） | 同左 |
+| 依赖识别+元数据 | ORT analyze (Poetry) | cdxgen -t npm（静态） | cdxgen -t maven（遮蔽 mvn/gradle，静态 pom 解析）+ maven_resolver 传递闭包（repo1 POM 递归，不执行构建） |
+| 漏洞分析 | dep-scan(VDB) + **OSV API 直连**（双源合并；ORT advise 已退役） | 同左（BOM 由 cdxgen/ORT 产出） | 同左（BOM 由 cdxgen 产出，传递闭包由 maven_resolver 补齐 → 扫描覆盖 直接+传递 全集） |
+| 许可证/版权扫描 | ORT scanner (ScanCode) + ScanCode.io | ORT scanner 或 ScanCode.io（对直接依赖包源码抽样） | 传递组件 license 取自 repo1 POM `<licenses>`（元数据，不执行构建） |
 | 敏感信息 | gitleaks（目标软件源码） | 同左 | 同左 |
 | 代码画像 | cloc | 同左 | 同左 |
-| 供应链健康 | GitHub API（归档/发布频率/安全策略等，本流水线实现）+ （可选）OpenSSF Scorecard | 同左 | 同左 |
+| 供应链健康 | GitHub API + OpenSSF Scorecard API（B4）+ npm downloads/provenance（B6/B5，npm 生态） | 同左 | 同左（Scorecard；Maven 注册表侧为 repo1 直查） |
 
 ## 4. 覆盖缺口（暂无成熟开源工具直接支持、由本流水线自研薄层实现）
 
@@ -186,3 +257,17 @@
   不覆盖安全/供应链维度，Demo 未采用，已记录为备选）；
 - HTML 量化评估报告与四档使用推荐；
 - 断点续跑与结果缓存编排。
+
+优化轮新增（A/B，2026-12-30）：
+
+- OSV API 直连适配器（querybatch 分片 + 逐 purl 详情 + CVSS_V3 本地
+  规范算法，ORT advise 的轻量替代）；
+- Maven 传递闭包解析器 `maven_resolver`（repo1 POM 纯元数据递归，
+  不执行构建——开源界仅有执行 mvn 的方案与单层 POM 读取器，二者均
+  不满足"不执行目标构建"硬规则）；
+- 证据质量元数据层（VDB 快照新鲜度 / Scorecard / npm downloads /
+  provenance 统一 MetaValue 语义 + 报告"证据质量"段）；
+- 可信度与可复现性基建：镜像 digest 锁定（images.lock，fail-closed）、
+  工具产物契约测试（真实采样 fixtures，改镜像先跑）、假绿防线
+  （产物 mtime 必须晚于代码 mtime 的硬断言）；
+- 下一代评分模型设计（`docs/scoring_design.md`，仅设计未实施）。
