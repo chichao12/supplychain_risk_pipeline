@@ -6,6 +6,8 @@ set -u
 cd /opt/scrp/app
 export PIPELINE_VDB_DIR=/mnt/volume_DATA/scrp/vdb
 export PIPELINE_VDB_FLAVOR=app-only
+# 可选凭证：/opt/scrp/app/.env（已 gitignore，勿入库；无此文件则按匿名限额）
+set -a; [ -f .env ] && . ./.env; set +a
 RUN=/opt/scrp/runs/e2e-poetry
 rm -rf "$RUN"
 timeout 7200 python3 -m pipeline assess \

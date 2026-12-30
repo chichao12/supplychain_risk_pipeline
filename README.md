@@ -48,6 +48,10 @@ python3 -m pipeline assess \
 python3 -m pipeline assess --repo ... --version ... --skip-scan --out ./runs
 ```
 
+GitHub 凭证（可选，建议配置以避免匿名 60 次/小时的 API 限额）：在仓库根目录创建 `.env`
+（已 gitignore，勿入库）写入 `GITHUB_TOKEN=<你的 PAT>`，`scripts/e2e_*.sh` 会自动加载；
+或改用 `--github-token` 参数。可用 `bash scripts/check_token.sh` 验证 token 是否生效（只打印限额，不打印 token）。
+
 运行产物（`--out` 目录下，按 run-id 组织）：
 
 ```

@@ -6,6 +6,8 @@ set -u
 cd /opt/scrp/app
 export PIPELINE_VDB_DIR=/mnt/volume_DATA/scrp/vdb
 export PIPELINE_VDB_FLAVOR=app-only
+# 可选凭证：/opt/scrp/app/.env（已 gitignore，勿入库；无此文件则按匿名限额）
+set -a; [ -f .env ] && . ./.env; set +a
 RUN=/opt/scrp/runs/e2e-mocha
 rm -rf "$RUN"
 # 外层兜底超时 90min（各工具内部另有独立超时）；匿名 GitHub 限额 60/h，本流程约 10 次
